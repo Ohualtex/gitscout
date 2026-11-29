@@ -7,19 +7,28 @@ import {
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger
 } from "@/components/ui/dropdown-menu"
 import { extraColumnLabel } from "@/features/scout/helpers/extra-column-text"
+import { isDefaultExtraColumns } from "@/features/scout/helpers/extra-columns"
 import { useLeaderboardSearch } from "@/features/scout/hooks/use-leaderboard-search"
 import {
   EXTRA_COLUMNS,
+  HIDEABLE_COLUMNS,
   MAX_EXTRA_COLUMNS
 } from "@/features/scout/schemas/leaderboard-search.schema"
+import type { HideableColumn } from "@/features/scout/schemas/leaderboard-search.schema"
 import * as m from "@/paraglide/messages.js"
 
-/** Adds up to three columns to the table; the choice lives in the URL, so a shared link keeps it. */
+const HIDEABLE_LABELS = {
+  role: m.col_position,
+  stats: m.columns_stats
+} satisfies Record<HideableColumn, () => string>
+
+/** Hides the role and stats, and adds up to three columns to the table; the choice lives in the URL, so a shared link keeps it. */
 export function LeaderboardColumnsMenu() {
-  const { extraColumns, toggleColumn } = useLeaderboardSearch()
+  const { extraColumns, hiddenColumns, toggleColumn, toggleHidden } = useLeaderboardSearch()
   const full = extraColumns.length >= MAX_EXTRA_COLUMNS
 
   return (
@@ -27,7 +36,8 @@ export function LeaderboardColumnsMenu() {
       <DropdownMenuTrigger className={buttonVariants({ variant: "outline", size: "sm" })}>
         <Columns3 aria-hidden />
         {m.columns_button()}
-        {extraColumns.length > 0 ? (
+        {/* The count marks the reader's own choice, not the columns the table opens with. */}
+        {extraColumns.length > 0 && !isDefaultExtraColumns(extraColumns) ? (
           <span className="rounded-sm bg-foreground px-1.5 text-xs text-background">
             {extraColumns.length}
             <span className="sr-only"> {m.columns_selected()}</span>
@@ -35,6 +45,19 @@ export function LeaderboardColumnsMenu() {
         ) : null}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-auto min-w-56 overscroll-contain">
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>{m.columns_default()}</DropdownMenuLabel>
+          {HIDEABLE_COLUMNS.map((column) => (
+            <DropdownMenuCheckboxItem
+              key={column}
+              checked={!hiddenColumns.includes(column)}
+              onCheckedChange={(checked) => toggleHidden(column, checked)}
+            >
+              {HIDEABLE_LABELS[column]()}
+            </DropdownMenuCheckboxItem>
+          ))}
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
         <DropdownMenuGroup>
           <DropdownMenuLabel>{m.columns_limit({ max: MAX_EXTRA_COLUMNS })}</DropdownMenuLabel>
           {EXTRA_COLUMNS.map((column) => {
