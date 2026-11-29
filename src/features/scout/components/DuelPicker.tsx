@@ -58,8 +58,12 @@ export function DuelPicker() {
   const own = viewerPlayers?.[0]
   // Until the challenger is swapped out, the page only waits for the visitor's own card.
   const isChallenge = challenger !== null && left?.login === challenger.login
+  const ownLogin = own?.login.toLowerCase()
   const canPickOwn =
-    own !== undefined && left?.login !== own.login && right?.login !== own.login && !isOpening
+    own !== undefined &&
+    left?.login.toLowerCase() !== ownLogin &&
+    right?.login.toLowerCase() !== ownLogin &&
+    !isOpening
 
   // Going anywhere else while the cards are being revealed cancels the jump to the duel.
   useEffect(() => {
@@ -89,7 +93,9 @@ export function DuelPicker() {
   const open = (nextLeft: ListPlayer | null, nextRight: ListPlayer | null) => {
     setLeft(nextLeft)
     setRight(nextRight)
-    if (!nextLeft || !nextRight || nextLeft.login === nextRight.login) return false
+    if (!nextLeft || !nextRight || nextLeft.login.toLowerCase() === nextRight.login.toLowerCase()) {
+      return false
+    }
     const target = {
       to: "/{-$lang}/vs/$left/$right",
       params: { lang: getLangParam(), left: nextLeft.login, right: nextRight.login }
@@ -114,7 +120,10 @@ export function DuelPicker() {
   const choose = (side: DuelSide, player: ListPlayer | null) => {
     // A card being prepared or drawn lands on the sides as they were; a pick meanwhile would be lost.
     if (isOpening || addPlayer.isPending || randomPlayer.isPending) return
-    if (player && player.login === (side === "left" ? right : left)?.login) {
+    if (
+      player &&
+      player.login.toLowerCase() === (side === "left" ? right : left)?.login.toLowerCase()
+    ) {
       toast.error(m.duel_already_picked())
       return
     }
@@ -256,7 +265,12 @@ export function DuelPicker() {
 
 /** Not on touch: the keyboard would cover the suggested rivals. */
 function focusSearch(side: DuelSide) {
-  if (!window.matchMedia("(hover: hover) and (pointer: fine)").matches) return
+  if (
+    typeof window.matchMedia !== "function" ||
+    !window.matchMedia("(hover: hover) and (pointer: fine)").matches
+  ) {
+    return
+  }
   requestAnimationFrame(() =>
     document.getElementById(INPUT_IDS[side])?.focus({ preventScroll: true })
   )
@@ -264,5 +278,8 @@ function focusSearch(side: DuelSide) {
 
 /** Reduced motion shows the card face up at once, so there is nothing to wait for. */
 function flipDuration() {
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : DUEL_FLIP_MS
+  return typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ? 0
+    : DUEL_FLIP_MS
 }
