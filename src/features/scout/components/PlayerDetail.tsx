@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router"
-import { ArrowLeft, ArrowUpRight } from "lucide-react"
+import { ArrowLeft } from "lucide-react"
 import { cn } from "cn"
 
 import { getLangParam } from "@/helpers/localized-url"
@@ -14,17 +14,20 @@ import { CountryLink } from "@/features/scout/components/CountryLink"
 import { DreamTeamSection } from "@/features/scout/components/DreamTeamSection"
 import { GetYourCard } from "@/features/scout/components/GetYourCard"
 import { GithubStarBadge } from "@/features/scout/components/GithubStarBadge"
+import { NextRarityProgress } from "@/features/scout/components/NextRarityProgress"
 import { PlayerCard } from "@/features/scout/components/PlayerCard"
 import { PlayerRank } from "@/features/scout/components/PlayerRank"
 import { PositionBreakdown } from "@/features/scout/components/PositionBreakdown"
+import { ReadmeNudge } from "@/features/scout/components/ReadmeNudge"
 import { RevealConfetti } from "@/features/scout/components/RevealConfetti"
 import { ScoutNote } from "@/features/scout/components/ScoutNote"
 import { SeasonLinks } from "@/features/scout/components/SeasonLinks"
 import { ShareTextSection } from "@/features/scout/components/ShareTextSection"
 import { SimilarPlayers } from "@/features/scout/components/SimilarPlayers"
+import { SocialLinks } from "@/features/scout/components/SocialLinks"
 import { StatRadar } from "@/features/scout/components/StatRadar"
+import { StrongStatNote } from "@/features/scout/components/StrongStatNote"
 import { TopRepos } from "@/features/scout/components/TopRepos"
-import { VerifiedIcon } from "@/features/scout/components/VerifiedIcon"
 import { YearSummary } from "@/features/scout/components/YearSummary"
 import { BIRTHDAY_OVR } from "@/features/scout/helpers/birthday"
 import { isGithubStar } from "@/features/scout/helpers/github-star"
@@ -82,6 +85,7 @@ export function PlayerDetail({ username }: PlayerDetailProps) {
   const revealOvr = useEasedCount(revealing ? cardPlayer.ovr : 0, { delay: REVEAL_COUNT_DELAY_MS })
   // Confetti waits for the real score to land, after the flip and the count.
   const revealDone = revealing && revealOvr === cardPlayer.ovr
+  const showScoreNotes = !birthday && (!revealing || revealDone)
   // While counting, the card climbs the tiers with its number (bronze → silver → gold → icon), so its
   // colour doesn't give the score away. A birthday card keeps its own look.
   const shownCard =
@@ -139,7 +143,10 @@ export function PlayerDetail({ username }: PlayerDetailProps) {
               </div>
             </div>
           </div>
+          {/* Both use the real score: a birthday card shows 100, and during the reveal they would give it away. */}
+          {showScoreNotes ? <StrongStatNote stats={player.stats} rarity={player.rarity} /> : null}
           <PlayerRank ranking={player.ranking} position={player.position} />
+          {showScoreNotes ? <NextRarityProgress ovr={player.ovr} /> : null}
           {isGithubStar(player.login) ? <GithubStarBadge login={player.login} /> : null}
           <CardActions
             player={player}
@@ -149,21 +156,10 @@ export function PlayerDetail({ username }: PlayerDetailProps) {
             isCopying={isCopying}
             shareTextsId={SHARE_TEXTS_ID}
           />
+          {revealDone ? <ReadmeNudge player={player} /> : null}
           <SeasonLinks login={player.login} seasons={player.seasons} />
           <div className="flex flex-col items-center gap-1">
-            <span className="inline-flex items-center gap-1">
-              <a
-                href={`https://github.com/${player.login}`}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex min-h-6 items-center gap-0.5 rounded-sm text-sm text-muted-foreground underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
-              >
-                @{player.login}
-                <ArrowUpRight aria-hidden className="size-4" />
-                <span className="sr-only"> {m.github_profile()}</span>
-              </a>
-              {player.verified ? <VerifiedIcon /> : null}
-            </span>
+            <SocialLinks login={player.login} links={player.socialLinks} />
             <CountryLink player={player} />
             <span className="text-xs text-muted-foreground">
               {m.last_updated({

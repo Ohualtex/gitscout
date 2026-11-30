@@ -2,6 +2,7 @@ import { useId } from "react"
 
 import { Link } from "@tanstack/react-router"
 import {
+  columnVisibilityFeature,
   createColumnHelper,
   createSortedRowModel,
   rowSortingFeature,
@@ -9,7 +10,7 @@ import {
   tableFeatures,
   useTable
 } from "@tanstack/react-table"
-import type { SortingState } from "@tanstack/react-table"
+import type { ColumnVisibilityState, SortingState } from "@tanstack/react-table"
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react"
 import { cn } from "cn"
 
@@ -20,24 +21,39 @@ import { useViewer } from "@/hooks/use-viewer"
 
 import { GithubStarIcon } from "@/features/scout/components/GithubStarIcon"
 import { RarityChip } from "@/features/scout/components/RarityChip"
+import { TrendSparkline } from "@/features/scout/components/TrendSparkline"
 import { VerifiedIcon } from "@/features/scout/components/VerifiedIcon"
 import { COUNTRY_FLAGS, FLAG_CLASS } from "@/features/scout/constants/country-flag.constants"
 import { STAT_ORDER } from "@/features/scout/constants/scoring.constants"
 import { STAT_TIER_TEXT } from "@/features/scout/constants/stat-tier.constants"
+import { extraColumnLabel, extraColumnShort } from "@/features/scout/helpers/extra-column-text"
+import {
+  extraColumnValue,
+  isExtraColumn,
+  serializeExtraColumns
+} from "@/features/scout/helpers/extra-columns"
 import { isGithubStar } from "@/features/scout/helpers/github-star"
 import { countryName, playerCountry } from "@/features/scout/helpers/player-country"
-import { statLabel, statShort, titleText } from "@/features/scout/helpers/player-text"
+import { number, statLabel, statShort, titleText } from "@/features/scout/helpers/player-text"
 import { statTier } from "@/features/scout/helpers/stat-tier"
 import { useLeaderboardSearch } from "@/features/scout/hooks/use-leaderboard-search"
 import {
+  EXTRA_COLUMNS,
   LEADERBOARD_SORT_KEYS,
-  leaderboardSearchDefaults
+  leaderboardSearchDefaults,
+  MAX_EXTRA_COLUMNS,
+  SORTABLE_EXTRA_COLUMNS
 } from "@/features/scout/schemas/leaderboard-search.schema"
-import type { LeaderboardSearch } from "@/features/scout/schemas/leaderboard-search.schema"
+import type {
+  ExtraColumn,
+  HideableColumn,
+  LeaderboardSearch
+} from "@/features/scout/schemas/leaderboard-search.schema"
 import type { ListPlayer, RankedPlayer } from "@/features/scout/types/player.types"
 import * as m from "@/paraglide/messages.js"
 
 const features = tableFeatures({
+  columnVisibilityFeature,
   rowSortingFeature,
   sortedRowModel: createSortedRowModel(),
   sortFns: { text: sortFn_text }
@@ -58,13 +74,23 @@ const statColumns = STAT_ORDER.map((key) =>
   })
 )
 
+const extraColumnDefs = SORTABLE_EXTRA_COLUMNS.map((column) =>
+  helper.accessor((player) => extraColumnValue(player, column), {
+    id: column,
+    header: () => extraColumnShort(column),
+    sortDescFirst: true,
+    meta: { align: "center", label: () => extraColumnLabel(column) },
+    cell: (info) => number(info.getValue())
+  })
+)
+
 const columns = helper.columns([
   helper.display({
     id: "rank",
     header: "#",
     enableSorting: false,
-    // Veri sunucudan genel puana göre sıralı gelir; sıra numarası tablo nasıl sıralanırsa sıralansın OVR sırasıdır.
-    cell: ({ row }) => <RankCell rank={row.original.rank} />
+    // The body draws the rank itself: it depends on the row's place in the current sort.
+    cell: () => null
   }),
   helper.accessor("name", {
     id: "name",
@@ -95,7 +121,15 @@ const columns = helper.columns([
       </span>
     )
   }),
-  ...statColumns
+  ...statColumns,
+  ...extraColumnDefs,
+  helper.display({
+    id: "trend",
+    header: () => <span title={extraColumnLabel("trend")}>{extraColumnShort("trend")}</span>,
+    enableSorting: false,
+    meta: { align: "center" },
+    cell: ({ row }) => <TrendSparkline weeks={row.original.trend} />
+  })
 ])
 
 type ColumnMeta = { align?: "center"; label?: string }
@@ -119,8 +153,8 @@ function isSortKey(id: string): id is LeaderboardSearch["sort"] {
  */
 const MEDALS = { 1: "gold", 2: "silver", 3: "bronze" } as const
 
-function RankCell({ rank }: { rank: number }) {
-  const medal = rank === 1 || rank === 2 || rank === 3 ? MEDALS[rank] : undefined
+function RankCell({ rank, medals }: { rank: number; medals: boolean }) {
+  const medal = medals && (rank === 1 || rank === 2 || rank === 3) ? MEDALS[rank] : undefined
   // Madalyasız sıralar da madalya genişliğinde bir kutuda ortalanır; rakamlar tek bir dikey eksende hizalanır.
   if (!medal) return <span className="inline-grid h-7 min-w-7 place-items-center">{rank}</span>
   return <RankMedal rank={rank} medal={medal} />
@@ -216,23 +250,48 @@ function PlayerCell({ player }: { player: ListPlayer }) {
 }
 
 type LeaderboardTableProps = {
-  /** Rows with their rank already set; the rank stays the OVR rank whatever column the table is sorted by. */
+  /** Rows with their rank in the current sort; the home page's client-sorted table counts its rows instead. */
   players: RankedPlayer[]
   /** Rows arrive sorted by the server; the table only shows the sort state and writes clicks to the URL. */
   manualSorting?: boolean
+  /** Columns the reader added; the home page's short table has none. */
+  extraColumns?: readonly ExtraColumn[]
+  /** Default columns the reader turned off. */
+  hiddenColumns?: readonly HideableColumn[]
 }
 
-export function LeaderboardTable({ players, manualSorting = false }: LeaderboardTableProps) {
+const NO_EXTRA_COLUMNS: readonly ExtraColumn[] = []
+const NO_HIDDEN_COLUMNS: readonly HideableColumn[] = []
+
+export function LeaderboardTable({
+  players,
+  manualSorting = false,
+  extraColumns = NO_EXTRA_COLUMNS,
+  hiddenColumns = NO_HIDDEN_COLUMNS
+}: LeaderboardTableProps) {
   const { search, update } = useLeaderboardSearch()
   const { data: viewer } = useViewer()
   const viewerLogin = viewer?.login.toLowerCase()
-  const sorting: SortingState = [{ id: search.sort, desc: search.dir === "desc" }]
+  // A table without the sorted column falls back to the default instead of sorting by something hidden.
+  const sortHidden = isExtraColumn(search.sort) && !extraColumns.includes(search.sort)
+  const currentSort = sortHidden
+    ? { id: leaderboardSearchDefaults.sort, desc: true }
+    : { id: search.sort, desc: search.dir === "desc" }
+  const sorting: SortingState = [currentSort]
+  // The lowest values and the alphabet don't earn medals.
+  const medals = currentSort.desc && currentSort.id !== "name" && currentSort.id !== "position"
+  const statsShown = !hiddenColumns.includes("stats")
+  const columnVisibility: ColumnVisibilityState = Object.fromEntries([
+    ["position", !hiddenColumns.includes("role")],
+    ...STAT_ORDER.map((stat) => [stat, statsShown]),
+    ...EXTRA_COLUMNS.map((column) => [column, extraColumns.includes(column)])
+  ])
 
   const table = useTable({
     features,
     columns,
     data: players,
-    state: { sorting },
+    state: { sorting, columnVisibility },
     manualSorting,
     // Sıralama hiç kalkmasın: üçüncü tıklamada boş tablo yerine yön değişir.
     enableSortingRemoval: false,
@@ -240,7 +299,12 @@ export function LeaderboardTable({ players, manualSorting = false }: Leaderboard
       const next = typeof updater === "function" ? updater(sorting) : updater
       const first = next[0]
       const sort = first && isSortKey(first.id) ? first.id : leaderboardSearchDefaults.sort
-      update({ sort, dir: first?.desc === false ? "asc" : "desc" })
+      update({
+        sort,
+        dir: first?.desc === false ? "asc" : "desc",
+        // Written out so a column that was only visible through `?sort=` stays when the sort moves away.
+        ...(extraColumns.length > 0 ? { cols: serializeExtraColumns(extraColumns) } : {})
+      })
     }
   })
 
@@ -250,7 +314,7 @@ export function LeaderboardTable({ players, manualSorting = false }: Leaderboard
     // `relative`: içerideki `sr-only` metinler mutlak konumlu; kapsayıcı olmazsa kaydırma kutusundan
     // taşıp mobilde sayfayı yana genişletir.
     <div className="surface relative overflow-x-auto lg:overflow-visible">
-      <table className="w-full min-w-180 text-sm">
+      <table className={cn("w-full text-sm", statsShown && "min-w-180")}>
         <caption className="sr-only">{m.table_caption()}</caption>
         <thead className="text-xs text-muted-foreground uppercase lg:sticky lg:top-0 lg:z-10">
           {table.getHeaderGroups().map((group) => (
@@ -272,7 +336,7 @@ export function LeaderboardTable({ players, manualSorting = false }: Leaderboard
                       // Yapışan başlığın altından satırlar geçer; zemin opak olmalı. Köşeler kutuyla aynı yuvarlaklıkta.
                       "border-b bg-[color-mix(in_oklab,var(--muted)_40%,var(--card))] first:rounded-tl-xl last:rounded-tr-xl",
                       align === "center"
-                        ? "px-1 py-2 text-center font-medium"
+                        ? "px-1 py-2 text-center font-medium last:pe-3"
                         : "px-3 py-2 text-left font-medium"
                     )}
                   >
@@ -303,7 +367,7 @@ export function LeaderboardTable({ players, manualSorting = false }: Leaderboard
           ))}
         </thead>
         <tbody>
-          {table.getRowModel().rows.map((row) => {
+          {table.getRowModel().rows.map((row, rowIndex) => {
             // The signed-in developer's own row stands out, same as on the country pages.
             const mine = row.original.login.toLowerCase() === viewerLogin
             return (
@@ -315,7 +379,7 @@ export function LeaderboardTable({ players, manualSorting = false }: Leaderboard
                   mine && "bg-primary/10 hover:bg-primary/15"
                 )}
               >
-                {row.getAllCells().map((cell, index) => {
+                {row.getVisibleCells().map((cell, index) => {
                   const { align } = readMeta(cell.column.columnDef.meta)
                   const isRank = cell.column.id === "rank"
                   return (
@@ -325,16 +389,29 @@ export function LeaderboardTable({ players, manualSorting = false }: Leaderboard
                         isRank
                           ? "w-12 px-3 py-3 font-mono text-muted-foreground tabular-nums"
                           : align === "center"
-                            ? "px-1 py-3 text-center font-mono tabular-nums"
+                            ? "px-1 py-3 text-center font-mono tabular-nums last:pe-3"
                             : "px-3 py-3",
                         // Uzun adlar kesilir; tablo yana kaydığında isim sütunu tüm alanı yutmaz. Linkin tıklama
                         // alanı hücreye bağlı: eski WebKit `tr` üzerindeki `relative`i yok sayar, satıra bağlı alan
                         // sayfaya taşıp ana sayfadaki input'u son satırın linkiyle kaplıyordu.
-                        cell.column.id === "name" && "relative max-w-64",
+                        // `isolate` keeps the name's `z-10` icons below the sticky header, which is `z-10` too.
+                        cell.column.id === "name" && "relative isolate max-w-64",
+                        // With the stats and every extra column on, a narrower name keeps the table inside the page.
+                        cell.column.id === "name" &&
+                          statsShown &&
+                          extraColumns.length === MAX_EXTRA_COLUMNS &&
+                          (extraColumns.includes("trend") ? "max-w-48" : "max-w-52"),
                         mine && index === 0 && "shadow-[inset_3px_0_0_var(--color-primary)]"
                       )}
                     >
-                      <table.FlexRender cell={cell} />
+                      {isRank ? (
+                        <RankCell
+                          rank={manualSorting ? row.original.rank : rowIndex + 1}
+                          medals={medals}
+                        />
+                      ) : (
+                        <table.FlexRender cell={cell} />
+                      )}
                     </td>
                   )
                 })}

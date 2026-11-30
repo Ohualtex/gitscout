@@ -44,6 +44,8 @@ const profileResponseSchema = z.object({
       bio: z.string().nullable(),
       company: z.string().nullable(),
       location: z.string().nullable(),
+      websiteUrl: z.string().nullable(),
+      socialAccounts: z.object({ nodes: z.array(z.object({ url: z.string() })) }),
       avatarUrl: z.string(),
       createdAt: z.string(),
       followers: z.object({ totalCount: z.number() }),
@@ -163,6 +165,27 @@ export const seasonCalendarResponseSchema = z.object({
     })
     .nullable()
 })
+
+/** One aliased user per requested login; null when GitHub no longer knows the login. */
+export const monthCalendarsResponseSchema = z.record(
+  z.string(),
+  z
+    .object({
+      databaseId: z.number(),
+      contributionsCollection: z.object({
+        contributionCalendar: z.object({
+          weeks: z.array(
+            z.object({
+              contributionDays: z.array(
+                z.object({ date: z.string(), contributionCount: z.number() })
+              )
+            })
+          )
+        })
+      })
+    })
+    .nullable()
+)
 
 export const starredPageSchema = z.object({
   user: z.object({

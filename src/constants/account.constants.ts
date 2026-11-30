@@ -26,9 +26,10 @@ export const LOGIN_LOCALE_COOKIE = {
  * Pages a sign-in can return to, by key. Only these fixed paths are ever used, so the return address
  * can't be turned into a redirect to somewhere else. Without one, sign-in lands on the player's profile.
  */
-export const LOGIN_RETURNS = { season: "/season" } as const
+export const LOGIN_RETURNS = { season: "/season", league: "/league" } as const
 
-export type LoginReturn = keyof typeof LOGIN_RETURNS
+/** A fixed page, or an invite to one league, whose code is checked before a path is built from it. */
+export type LoginReturn = keyof typeof LOGIN_RETURNS | `league:${string}`
 
 /** The page to return to after sign-in, carried through the GitHub round trip like the locale. */
 export const LOGIN_RETURN_COOKIE = {
@@ -48,3 +49,13 @@ export type Gender = (typeof GENDERS)[number]
 export const CARD_FACES = ["team", "github-star"] as const
 
 export type CardFace = (typeof CARD_FACES)[number]
+
+/**
+ * Whether the last answer in this browser was "signed in", and nothing else. It only picks which account button
+ * the header draws first; the HTML is the same for everyone, so the server can't. Never used for access.
+ */
+export const SIGNED_IN_HINT = {
+  storageKey: "gs-signed-in",
+  /** On `<html>`; styles read it with `in-data-signed-in:`. */
+  attribute: "data-signed-in"
+} as const

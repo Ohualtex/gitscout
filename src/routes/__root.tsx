@@ -1,5 +1,11 @@
 import type { QueryClient } from "@tanstack/react-query"
-import { createRootRouteWithContext, HeadContent, Outlet, Scripts } from "@tanstack/react-router"
+import {
+  createRootRouteWithContext,
+  HeadContent,
+  Outlet,
+  ScriptOnce,
+  Scripts
+} from "@tanstack/react-router"
 import sansLatin from "@fontsource-variable/geist/files/geist-latin-wght-normal.woff2?url"
 import sansCss from "@fontsource-variable/geist/index.css?url"
 import monoCss from "@fontsource-variable/jetbrains-mono/index.css?url"
@@ -9,6 +15,8 @@ import { Analytics } from "@vercel/analytics/react"
 import { seoHeadMeta } from "@/config/seo.config"
 
 import appCss from "@/styles/tailwind.css?url"
+import { hideLeagueCode } from "@/helpers/hide-league-code"
+import { signedInHintScript } from "@/helpers/signed-in-hint"
 
 import { Providers } from "@/providers/Providers"
 import { usePageViewLogging } from "@/hooks/use-page-view-logging"
@@ -74,8 +82,15 @@ function RootComponent() {
 function RootDocument({ children }: { children: React.ReactNode }) {
   return (
     // Site yalnızca koyu temada: kart tasarımı ve stat renkleri koyu zemine göre ayarlı.
-    <html lang={getLocale()} className="dark h-full" style={{ colorScheme: "dark" }}>
+    // The head script may add an attribute to `<html>` before React starts.
+    <html
+      lang={getLocale()}
+      className="dark h-full"
+      style={{ colorScheme: "dark" }}
+      suppressHydrationWarning
+    >
       <head>
+        <ScriptOnce>{signedInHintScript}</ScriptOnce>
         <HeadContent />
       </head>
       <body
@@ -84,7 +99,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
       >
         {children}
         {/* Sayfa görüntülemeleri: çerezsiz, yalnızca Vercel'de yayındayken veri gönderir. */}
-        <Analytics />
+        <Analytics beforeSend={hideLeagueCode} />
         <Scripts />
       </body>
     </html>

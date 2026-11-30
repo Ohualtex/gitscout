@@ -1,5 +1,30 @@
 import { z } from "zod"
 
+/** Columns the reader can add to the leaderboard. `views` comes from the site's counters, the rest from the list summary. */
+export const SORTABLE_EXTRA_COLUMNS = [
+  "prs",
+  "reviews",
+  "issues",
+  "activeDays",
+  "stars",
+  "followers",
+  "views"
+] as const
+
+export type SortableExtraColumn = (typeof SORTABLE_EXTRA_COLUMNS)[number]
+
+/** Every column the menu offers; the trend is a drawing, so it can't be sorted by. */
+export const EXTRA_COLUMNS = [...SORTABLE_EXTRA_COLUMNS, "trend"] as const
+
+export type ExtraColumn = (typeof EXTRA_COLUMNS)[number]
+
+export const MAX_EXTRA_COLUMNS = 3
+
+/** Columns that are on unless the reader hides them; the six stats go together. The name and score always stay. */
+export const HIDEABLE_COLUMNS = ["role", "stats"] as const
+
+export type HideableColumn = (typeof HIDEABLE_COLUMNS)[number]
+
 export const LEADERBOARD_SORT_KEYS = [
   "ovr",
   "name",
@@ -9,7 +34,8 @@ export const LEADERBOARD_SORT_KEYS = [
   "com",
   "rep",
   "con",
-  "exp"
+  "exp",
+  ...SORTABLE_EXTRA_COLUMNS
 ] as const
 
 export const POSITIONS = [
@@ -57,10 +83,16 @@ export const leaderboardSearchSchema = z.object({
   rarity: z.string().optional().catch(undefined),
   /** Tek ülke: `?country=tr`; ülkesi bilinmeyenler `?country=unknown`. */
   country: z.string().optional().catch(undefined),
+  /** One programming language: `?language=typescript`. */
+  language: z.string().optional().catch(undefined),
   /** Yalnızca GitHub Stars programındakiler: `?program=star`. */
   program: z.string().optional().catch(undefined),
   /** Yalnızca onaylı hesaplar: `?verified=1`. Sayı tutulur ki router değeri tırnağa almasın. */
   verified: z.literal(1).optional().catch(undefined),
+  /** Extra columns, comma separated: `?cols=prs,stars`; `none` hides them all, missing means the default. */
+  cols: z.string().optional().catch(undefined),
+  /** Hidden columns, comma separated: `?hide=role,stats`. */
+  hide: z.string().optional().catch(undefined),
   sort: z
     .enum(LEADERBOARD_SORT_KEYS)
     .default(leaderboardSearchDefaults.sort)

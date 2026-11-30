@@ -1,26 +1,43 @@
 import { useNavigate, useSearch } from "@tanstack/react-router"
 
+import type { Language } from "@/features/scout/constants/language.constants"
 import type { CountryFilter } from "@/features/scout/constants/player-country.constants"
+import { parseExtraColumns, serializeExtraColumns } from "@/features/scout/helpers/extra-columns"
 import {
   parseCountry,
+  parseLanguage,
   parsePositions,
   parseRarities,
   parseStar,
   parseVerified,
   serializeCountry,
+  serializeLanguage,
   serializePositions,
   serializeRarities,
   serializeStar,
   serializeVerified
 } from "@/features/scout/helpers/filter-params"
-import { leaderboardSearchSchema } from "@/features/scout/schemas/leaderboard-search.schema"
-import type { LeaderboardSearch } from "@/features/scout/schemas/leaderboard-search.schema"
+import {
+  hideableColumnOf,
+  parseHiddenColumns,
+  serializeHiddenColumns
+} from "@/features/scout/helpers/hidden-columns"
+import {
+  leaderboardSearchDefaults,
+  leaderboardSearchSchema
+} from "@/features/scout/schemas/leaderboard-search.schema"
+import type {
+  ExtraColumn,
+  HideableColumn,
+  LeaderboardSearch
+} from "@/features/scout/schemas/leaderboard-search.schema"
 import type { Position, Rarity } from "@/features/scout/types/player.types"
 
 type Filters = {
   positions: Position[]
   rarities: Rarity[]
   country: CountryFilter | undefined
+  language: Language | undefined
   star: boolean
   verified: boolean
 }
@@ -36,9 +53,13 @@ export function useLeaderboardSearch() {
     positions: parsePositions(search.pos),
     rarities: parseRarities(search.rarity),
     country: parseCountry(search.country),
+    language: parseLanguage(search.language),
     star: parseStar(search.program),
     verified: parseVerified(search.verified)
   }
+
+  const extraColumns = parseExtraColumns(search)
+  const hiddenColumns = parseHiddenColumns(search)
 
   const update = (patch: Partial<LeaderboardSearch>) => {
     void navigate({
@@ -54,10 +75,42 @@ export function useLeaderboardSearch() {
       pos: serializePositions(next.positions ?? filters.positions),
       rarity: serializeRarities(next.rarities ?? filters.rarities),
       country: serializeCountry("country" in next ? next.country : filters.country),
+      language: serializeLanguage("language" in next ? next.language : filters.language),
       program: serializeStar(next.star ?? filters.star),
       verified: serializeVerified(next.verified ?? filters.verified)
     })
   }
 
-  return { search, filters, update, setFilters }
+  /** Removing the sorted column also returns the table to its default sort. */
+  const toggleColumn = (column: ExtraColumn, shown: boolean) => {
+    const others = extraColumns.filter((item) => item !== column)
+    update({
+      cols: serializeExtraColumns(shown ? [...others, column] : others),
+      ...(!shown && search.sort === column
+        ? { sort: leaderboardSearchDefaults.sort, dir: leaderboardSearchDefaults.dir }
+        : {})
+    })
+  }
+
+  /** Hiding the sorted column also returns the table to its default sort. */
+  const toggleHidden = (column: HideableColumn, shown: boolean) => {
+    const others = hiddenColumns.filter((item) => item !== column)
+    update({
+      hide: serializeHiddenColumns(shown ? others : [...others, column]),
+      ...(!shown && hideableColumnOf(search.sort) === column
+        ? { sort: leaderboardSearchDefaults.sort, dir: leaderboardSearchDefaults.dir }
+        : {})
+    })
+  }
+
+  return {
+    search,
+    filters,
+    extraColumns,
+    hiddenColumns,
+    update,
+    setFilters,
+    toggleColumn,
+    toggleHidden
+  }
 }

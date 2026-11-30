@@ -104,8 +104,8 @@ export async function findViewer(token: string | undefined): Promise<Viewer | nu
         to_char(a.birth_date, 'YYYY-MM-DD') as birth_date, a.birth_date_changes, a.city, a.gender,
         a.favorite_team, a.card_face,
         coalesce(
-          (select array_agg(d.player_login order by d.slot) from dream_team_picks d where d.github_id = a.github_id),
-          '{}'
+          (select jsonb_agg(d.player_login order by d.slot) from dream_team_picks d where d.github_id = a.github_id),
+          '[]'
         ) as dream_team
       from sessions s
       join accounts a on a.github_id = s.github_id
@@ -134,4 +134,19 @@ export async function deleteSession(token: string | undefined): Promise<void> {
   if (!token || !TOKEN_PATTERN.test(token)) return
   const sql = getDb()
   await sql`delete from sessions where token_hash = ${hashToken(token)}`
+}
+
+/**
+ * Marks the account as active today (UTC), at most one row a day. Only whether a signed-in person came back
+ * is kept, never what they looked at. A failed write must not break the page, so it is reported, not thrown.
+ */
+export async function recordActiveDay(githubId: number): Promise<void> {
+  // Local development talks to the production database.
+  if (import.meta.env.DEV) return
+  try {
+    const sql = getDb()
+    await sql`insert into account_active_days (github_id) values (${githubId}) on conflict do nothing`
+  } catch (error) {
+    console.error("[auth] could not record active day", error)
+  }
 }
