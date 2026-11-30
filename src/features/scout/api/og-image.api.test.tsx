@@ -4,15 +4,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { renderOgPng } from "@/lib/og-image"
 
 import {
-  countryOgResponse,
   duelOgResponse,
   loadAvatar,
-  playerOgResponse
+  playerOgResponse,
+  topOgResponse
 } from "@/features/scout/api/og-image.api"
 import { getScoredPlayer } from "@/features/scout/api/player-store"
-import { findCountryTop } from "@/features/scout/api/players.functions"
+import { findTop } from "@/features/scout/api/players.functions"
 import { ogVersion } from "@/features/scout/helpers/og-version"
-import type { CountryTop, ScoredPlayer } from "@/features/scout/types/player.types"
+import type { ScoredPlayer, Top } from "@/features/scout/types/player.types"
 import { server } from "@/test/server"
 
 vi.mock("@/features/scout/api/player-store", () => ({
@@ -20,7 +20,7 @@ vi.mock("@/features/scout/api/player-store", () => ({
 }))
 
 vi.mock("@/features/scout/api/players.functions", () => ({
-  findCountryTop: vi.fn()
+  findTop: vi.fn()
 }))
 
 vi.mock("@/lib/og-image", () => ({
@@ -197,14 +197,14 @@ describe("OG image responses", () => {
     expect(ok.headers.get("X-Image-Size")).toBe("1200x630")
   })
 
-  it("handles 404, slug/version redirect, and 200 PNG in countryOgResponse", async () => {
-    vi.mocked(findCountryTop).mockResolvedValue(null)
+  it("handles 404, slug/version redirect, and 200 PNG in topOgResponse", async () => {
+    vi.mocked(findTop).mockResolvedValue(null)
     expect(
-      (await countryOgResponse("unknown", new URL("https://gitscout.io/og/top/unknown"))).status
+      (await topOgResponse("unknown", new URL("https://gitscout.io/og/top/unknown"))).status
     ).toBe(404)
 
     const version = ogVersion(42)
-    vi.mocked(findCountryTop).mockResolvedValue({
+    vi.mocked(findTop).mockResolvedValue({
       country: "TR",
       slug: "turkey",
       unlocked: true,
@@ -213,13 +213,13 @@ describe("OG image responses", () => {
       rarityCounts: { icon: 1, gold: 10, silver: 15, bronze: 16 },
       topPosition: "Frontend",
       players: [makeScoredPlayer("Octocat", "2026-11-29T00:00:00Z")]
-    } as unknown as CountryTop)
+    } as unknown as Top)
 
-    const redirect = await countryOgResponse("TURKEY", new URL("https://gitscout.io/og/top/TURKEY"))
+    const redirect = await topOgResponse("TURKEY", new URL("https://gitscout.io/og/top/TURKEY"))
     expect(redirect.status).toBe(308)
     expect(redirect.headers.get("Location")).toBe(`/og/top/turkey?v=${version}`)
 
-    const ok = await countryOgResponse(
+    const ok = await topOgResponse(
       "turkey",
       new URL(`https://gitscout.io/og/top/turkey?v=${version}`)
     )
