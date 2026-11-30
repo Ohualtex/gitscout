@@ -85,7 +85,6 @@ export function SeasonCeremony({
   const [scale, setScale] = useState<number | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
   const cardRef = useRef<HTMLDivElement>(null)
-  const skipRef = useRef<HTMLButtonElement>(null)
   const openRef = useRef<HTMLButtonElement>(null)
   const continueRef = useRef<HTMLButtonElement>(null)
 
@@ -144,13 +143,13 @@ export function SeasonCeremony({
       continueRef.current?.focus()
       return
     }
-    // Opening the pack disables/unmounts the trigger buttons, so move lost focus to Skip.
+    // Opening the pack disables/unmounts the trigger buttons; focus the dialog so held Enter won't Skip.
     const active = document.activeElement
     if (
       !rootRef.current?.contains(active) ||
       (active instanceof HTMLButtonElement && active.disabled)
     ) {
-      skipRef.current?.focus()
+      rootRef.current?.focus()
     }
   }, [stage])
 
@@ -176,7 +175,10 @@ export function SeasonCeremony({
     const first = focusable[0]
     const last = focusable.at(-1)
     if (!first || !last) return
-    if (event.shiftKey && document.activeElement === first) {
+    if (
+      event.shiftKey &&
+      (document.activeElement === first || document.activeElement === rootRef.current)
+    ) {
       event.preventDefault()
       last.focus()
     } else if (!event.shiftKey && document.activeElement === last) {
@@ -193,13 +195,14 @@ export function SeasonCeremony({
       role="dialog"
       aria-modal="true"
       aria-label={m.season_ceremony_label({ year })}
+      tabIndex={-1}
       data-stage={stage}
       data-rarity={player.rarity}
       onKeyDown={keyDown}
-      className="season-ceremony fixed inset-0 z-30 flex flex-col items-center overflow-hidden bg-background"
+      className="season-ceremony fixed inset-0 z-30 flex flex-col items-center overflow-hidden bg-background outline-none"
     >
       <div className="season-ceremony-chrome relative z-10 flex h-14 w-full shrink-0 items-center justify-end px-4">
-        <Button ref={skipRef} variant="ghost" size="sm" onClick={() => onClose("skipped")}>
+        <Button variant="ghost" size="sm" onClick={() => onClose("skipped")}>
           <X aria-hidden />
           {m.season_pack_skip()}
         </Button>

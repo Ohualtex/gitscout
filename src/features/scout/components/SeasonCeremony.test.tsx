@@ -55,7 +55,7 @@ function mockMatchMedia(reduced: boolean) {
 
 function renderCeremony(onClose = vi.fn()) {
   const target = createRef<HTMLDivElement>()
-  render(
+  const rendered = render(
     <>
       <div ref={target} />
       <SeasonCeremony
@@ -68,7 +68,7 @@ function renderCeremony(onClose = vi.fn()) {
       />
     </>
   )
-  return { onClose }
+  return { ...rendered, onClose }
 }
 
 describe("SeasonCeremony", () => {
@@ -93,7 +93,7 @@ describe("SeasonCeremony", () => {
     expect(open).toHaveFocus()
   }, 15_000)
 
-  it("dismisses with Escape on open and keeps Escape working after opening the pack", async () => {
+  it("moves focus to the dialog on keyboard open so a held Enter does not skip, while Escape still works", async () => {
     const user = userEvent.setup()
     const { onClose } = renderCeremony()
 
@@ -101,28 +101,38 @@ describe("SeasonCeremony", () => {
     expect(onClose).toHaveBeenCalledWith("skipped")
 
     onClose.mockClear()
-    await user.click(screen.getByRole("button", { name: /^open the pack$/i }))
+    await user.keyboard("{Enter}")
 
+    const dialog = screen.getByRole("dialog")
     const skip = screen.getByRole("button", { name: /skip/i })
+    expect(dialog).toHaveFocus()
+    expect(skip).not.toHaveFocus()
+
+    await user.keyboard("{Enter}")
+    expect(onClose).not.toHaveBeenCalled()
+
+    await user.tab({ shift: true })
     expect(skip).toHaveFocus()
 
     await user.keyboard("{Escape}")
     expect(onClose).toHaveBeenCalledWith("skipped")
   })
 
-  it("respects prefers-reduced-motion during shatter and CountUp", () => {
+  it("skips shard pieces and animations under prefers-reduced-motion", () => {
     vi.useFakeTimers()
     mockMatchMedia(true)
     const animateSpy = vi.fn()
     Element.prototype.animate = animateSpy
 
-    renderCeremony()
+    const { container } = renderCeremony()
     fireEvent.click(screen.getByRole("button", { name: /^open the pack$/i }))
 
     // CHARGE_MS (2000) -> shatter -> SHATTER_MS (1000) -> facts -> 0ms reduced-motion timer.
     act(() => {
       vi.advanceTimersByTime(2000)
     })
+    expect(container.querySelectorAll(".season-pack-shard")).toHaveLength(0)
+
     act(() => {
       vi.advanceTimersByTime(1000)
     })
@@ -131,6 +141,7 @@ describe("SeasonCeremony", () => {
     })
 
     expect(animateSpy).not.toHaveBeenCalled()
+    expect(container.querySelectorAll(".season-pack-shard")).toHaveLength(0)
     expect(screen.getByText("342")).toBeInTheDocument()
   })
 })
