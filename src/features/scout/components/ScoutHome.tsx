@@ -15,12 +15,16 @@ import { RarityLegend } from "@/features/scout/components/RarityLegend"
 import { RecentlyAdded } from "@/features/scout/components/RecentlyAdded"
 import { TopViewSwitch } from "@/features/scout/components/TopViewSwitch"
 import type { TopView } from "@/features/scout/components/TopViewSwitch"
+import { number } from "@/features/scout/helpers/player-text"
 import { useHome } from "@/features/scout/hooks/use-home"
+import type { ExtraColumn } from "@/features/scout/schemas/leaderboard-search.schema"
 import * as m from "@/paraglide/messages.js"
 import { getLocale } from "@/paraglide/runtime.js"
 
 /** Rows in the top list; must match the server's home top limit. */
 const HOME_LIMIT = 10
+
+const HOME_EXTRA_COLUMNS: readonly ExtraColumn[] = ["trend"]
 
 const routeApi = getRouteApi("/{-$lang}/")
 
@@ -84,8 +88,8 @@ export function ScoutHome() {
               className={buttonVariants({ variant: "outline", size: "sm" })}
             >
               {view === "tr"
-                ? m.home_full_table_tr({ count: poolSize })
-                : m.home_full_table({ count: poolSize })}
+                ? m.home_full_table_tr({ count: number(poolSize) })
+                : m.home_full_table({ count: number(poolSize) })}
               <ArrowRight aria-hidden />
             </Link>
           ) : null}
@@ -95,7 +99,7 @@ export function ScoutHome() {
           <EmptyLeaderboard />
         ) : (
           <>
-            <LeaderboardTable players={players} />
+            <LeaderboardTable players={players} extraColumns={HOME_EXTRA_COLUMNS} />
             <RarityLegend className="justify-center" />
           </>
         )}

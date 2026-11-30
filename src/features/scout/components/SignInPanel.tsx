@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router"
-import { BadgeCheck, Cake, Flag, Lock, ShieldCheck, ShieldHalf, Users } from "lucide-react"
+import { BadgeCheck, Cake, Flag, Lock, ShieldCheck, ShieldHalf, Trophy, Users } from "lucide-react"
 import { cn } from "cn"
 
 import { ACCOUNT_ELIGIBILITY } from "@/constants/account.constants"
@@ -144,6 +144,7 @@ export function SignInPanel({
   const start = useStartGithubLogin()
   const showError = failed || start.isError
 
+  // What everyone notices first, then what is done with other people, then how the card looks.
   const benefits = [
     {
       id: "verified",
@@ -153,11 +154,18 @@ export function SignInPanel({
       text: m.login_benefit_verified()
     },
     {
-      id: "team-card",
-      icon: ShieldHalf,
-      tint: "bg-chart-away/15 text-chart-away",
-      title: m.login_benefit_team_card_title(),
-      text: m.login_benefit_team_card()
+      id: "league",
+      icon: Trophy,
+      tint: "bg-chart-home/15 text-chart-home",
+      title: m.league_title(),
+      text: m.login_benefit_league()
+    },
+    {
+      id: "dream-team",
+      icon: Users,
+      tint: "bg-success/12 text-success",
+      title: m.login_benefit_dream_team_title(),
+      text: m.login_benefit_dream_team()
     },
     {
       id: "country",
@@ -167,18 +175,18 @@ export function SignInPanel({
       text: m.login_benefit_country()
     },
     {
+      id: "team-card",
+      icon: ShieldHalf,
+      tint: "bg-chart-away/15 text-chart-away",
+      title: m.login_benefit_team_card_title(),
+      text: m.login_benefit_team_card()
+    },
+    {
       id: "birthday",
       icon: Cake,
       tint: "bg-github-star/15 text-github-star",
       title: m.login_benefit_birthday_title(),
       text: m.login_benefit_birthday()
-    },
-    {
-      id: "dream-team",
-      icon: Users,
-      tint: "bg-success/12 text-success",
-      title: m.login_benefit_dream_team_title(),
-      text: m.login_benefit_dream_team()
     }
   ]
 
@@ -187,10 +195,10 @@ export function SignInPanel({
     <div className="relative flex flex-col gap-8 md:block">
       <div className="order-2 flex flex-col gap-6 md:max-w-sm lg:max-w-md xl:max-w-lg">
         <div className="flex flex-col gap-3">
-          <Heading className="text-3xl font-bold tracking-tight text-balance sm:text-4xl">
+          <Heading className="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
             {title}
           </Heading>
-          <p className="font-mono text-sm text-pretty text-muted-foreground">{lead}</p>
+          <p className="font-mono text-pretty text-muted-foreground">{lead}</p>
         </div>
 
         {showError ? (

@@ -1,5 +1,6 @@
 import type { Team } from "@/constants/team.constants"
 
+import type { Language } from "@/features/scout/constants/language.constants"
 import type { CountryCode } from "@/features/scout/constants/player-country.constants"
 
 /** Ham GitHub verisinden çıkarılmış, skorlamaya giren gerçekler. Formüller değişince bunlardan yeniden hesaplanır. */
@@ -100,6 +101,13 @@ type LastYearTotals = {
   restricted: number
 }
 
+/** Profile links read from GitHub; a network the player doesn't list is missing. */
+export type SocialLinks = {
+  website?: string
+  x?: string
+  linkedin?: string
+}
+
 export type PlayerFacts = {
   login: string
   /** GitHub's numeric account id; missing on cards fetched before it was stored. */
@@ -126,6 +134,8 @@ export type PlayerFacts = {
   starredRepos?: StarredRepo[]
   repoCommits?: RepoCommits[]
   ownOrgPrs?: OrgPrCount[]
+  /** Missing on cards fetched before it was stored. */
+  socialLinks?: SocialLinks
 }
 
 export type StoredPlayer = {
@@ -331,6 +341,8 @@ export type ScoredPlayer = {
    * GitHub Star kartı. Yalnızca profil okumasında ve koşullar hâlâ geçerliyse eklenir.
    */
   cardFace?: Team | "github-star"
+  /** Only on profile reads; never stored in the score summary. */
+  socialLinks?: SocialLinks
 }
 
 /** Listelerde bir statın yalnızca kartta görünen puanı; ham puan ve parçalar detay sayfasında. */
@@ -344,10 +356,20 @@ export type ListStat = Pick<Stat, "key" | "value">
 export type ListPlayer = Omit<
   ScoredPlayer,
   "positionBreakdown" | "topRepos" | "archetype" | "stats"
-> & { stats: Record<StatKey, ListStat> }
+> & {
+  stats: Record<StatKey, ListStat>
+  /** GitHub names of the languages with a big enough share; worked out at read time, never stored. */
+  languages?: string[]
+}
 
-/** A list player with their rank inside the filtered pool (by OVR); search and column sorting don't change it. */
-export type RankedPlayer = ListPlayer & { rank: number }
+/**
+ * A list player with what only the tables fill: profile views over the last 30 days on the leaderboard, and
+ * the weekly contributions of the last six months, oldest first, when the trend column is on.
+ */
+export type LeaderboardPlayer = ListPlayer & { views?: number; trend?: number[] }
+
+/** A list player with their rank inside the filtered pool, in the current sort; the search doesn't change it. */
+export type RankedPlayer = LeaderboardPlayer & { rank: number }
 
 /** One page of the leaderboard, already filtered, searched, sorted and sliced on the server. */
 export type LeaderboardSlice = {
@@ -381,21 +403,31 @@ export type HomeData = {
   generatedAt: string
 }
 
-/** A country with its own top page, on the "top developers" hub. */
-export type CountryEntry = { country: CountryCode; slug: string; total: number; leader: ListPlayer }
+/** What a top page ranks: one country's developers or one language's. */
+export type TopSubject =
+  { kind: "country"; country: CountryCode } | { kind: "language"; language: Language }
 
-/** A country still short of its own page, with how many developers it has so far. */
-export type CountryProgress = { country: CountryCode; slug: string; total: number }
+/** A country or language with its own top page, on the "top developers" hub. */
+export type TopEntry = TopSubject & { slug: string; total: number; leader: ListPlayer }
 
-/** The hub: countries with a page, then the ones closest to getting one. */
-export type TopCountries = { unlocked: CountryEntry[]; upcoming: CountryProgress[]; min: number }
+/** A country or language still short of its own page, with how many developers it has so far. */
+export type TopProgress = TopSubject & { slug: string; total: number; min: number }
+
+/** The hub: countries and languages with a page, each with the ones closest to getting one. */
+export type TopHub = {
+  countries: TopEntry[]
+  languages: TopEntry[]
+  upcomingCountries: TopProgress[]
+  upcomingLanguages: TopProgress[]
+  countryMin: number
+  languageMin: number
+}
 
 /**
- * One country's page. Unlocked: its top 100 with counts for the intro. Locked: everyone so far and how far
+ * One top page. Unlocked: its top 100 with counts for the intro. Locked: everyone so far and how far
  * it is from the threshold.
  */
-export type CountryTop = {
-  country: CountryCode
+export type Top = TopSubject & {
   slug: string
   unlocked: boolean
   min: number
@@ -414,6 +446,7 @@ export type LeaderboardFacets = {
   hasVerified: boolean
   countries: { country: CountryCode; count: number }[]
   unknownCountry: number
+  languages: { language: Language; count: number }[]
 }
 
 export type BenchmarkKey = "commits" | "activeDays" | "longestStreak" | "stars" | "followers"

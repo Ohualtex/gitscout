@@ -8,17 +8,13 @@ import {
 } from "@tanstack/react-start/server"
 import { z } from "zod"
 
-import {
-  LOGIN_LOCALE_COOKIE,
-  LOGIN_RETURN_COOKIE,
-  LOGIN_RETURNS
-} from "@/constants/account.constants"
-import type { LoginReturn } from "@/constants/account.constants"
+import { LOGIN_LOCALE_COOKIE, LOGIN_RETURN_COOKIE } from "@/constants/account.constants"
 import { siteConfig } from "@/config/site.config"
 
-import { deleteSession, findViewer, sessionCookie } from "@/lib/session"
+import { deleteSession, findViewer, recordActiveDay, sessionCookie } from "@/lib/session"
 import type { Viewer } from "@/lib/session"
 import { createGithubAuthorizeUrl, isGithubLoginConfigured } from "@/lib/supabase-auth"
+import { isLoginReturn } from "@/helpers/login-return"
 
 import { locales } from "@/paraglide/runtime.js"
 
@@ -40,6 +36,7 @@ export const getViewer = createServerFn({ method: "GET" }).handler(
     setResponseHeader("Cache-Control", "private, no-store")
     const viewer = await getCurrentViewer()
     if (!viewer) return null
+    await recordActiveDay(viewer.githubId)
     const { githubId: _githubId, ...publicViewer } = viewer
     return publicViewer
   }
@@ -53,7 +50,7 @@ export const startGithubLogin = createServerFn({ method: "POST" })
   .validator(
     z.object({
       locale: z.enum(locales),
-      returnTo: z.enum(Object.keys(LOGIN_RETURNS) as [LoginReturn]).optional()
+      returnTo: z.string().refine(isLoginReturn).optional()
     })
   )
   .handler(async ({ data }): Promise<{ url: string }> => {

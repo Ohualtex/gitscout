@@ -1,0 +1,96 @@
+import { beforeEach, describe, expect, it, vi } from "vitest"
+
+import { playerBadgeResponse } from "@/features/scout/api/badge.api"
+import { getBadgePlayer } from "@/features/scout/api/players.functions"
+import type { ListPlayer } from "@/features/scout/types/player.types"
+
+vi.mock("@/features/scout/api/players.functions", () => ({
+  getBadgePlayer: vi.fn()
+}))
+
+const stat = (key: string, value: number) => ({ key, value })
+
+const PLAYER = {
+  login: "Octocat",
+  name: "The Octocat",
+  avatarUrl: "https://avatars.githubusercontent.com/u/583231?v=4",
+  club: null,
+  position: "Backend",
+  ovr: 88,
+  ovrExact: 88.4,
+  rarity: "gold",
+  title: { stat: "act", rarity: "gold", variant: 0 },
+  stats: {
+    act: stat("act", 88),
+    imp: stat("imp", 85),
+    com: stat("com", 82),
+    rep: stat("rep", 84),
+    con: stat("con", 86),
+    exp: stat("exp", 80)
+  },
+  year: { commits: 200, prs: 20, reviews: 10, issues: 5, activeDays: 100, longestStreak: 14 },
+  career: { followers: 100, stars: 500, contributions: 1000 },
+  badges: [],
+  fetchedAt: "2026-11-29T00:00:00Z"
+} as unknown as ListPlayer
+
+describe("playerBadgeResponse", () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it("returns 200 unranked SVG for invalid usernames without querying storage", async () => {
+    const response = await playerBadgeResponse(
+      "bad--name",
+      new URL("https://gitscout.io/badge/bad--name.svg"),
+      undefined
+    )
+
+    expect(getBadgePlayer).not.toHaveBeenCalled()
+    expect(response.status).toBe(200)
+    expect(response.headers.get("Content-Type")).toBe("image/svg+xml; charset=utf-8")
+    expect(await response.text()).toContain("no rating")
+  })
+
+  it("redirects non-canonical unknown logins and drops explicit lang=en", async () => {
+    vi.mocked(getBadgePlayer).mockResolvedValue(null)
+
+    const response = await playerBadgeResponse(
+      "GhostUser",
+      new URL("https://gitscout.io/badge/GhostUser.svg?lang=en&foo=bar"),
+      "en"
+    )
+
+    expect(response.status).toBe(308)
+    expect(response.headers.get("Location")).toBe("/badge/ghostuser.svg")
+  })
+
+  it("redirects known players to stored login casing and keeps non-English lang", async () => {
+    vi.mocked(getBadgePlayer).mockResolvedValue({ player: PLAYER, rank: 1 })
+
+    const response = await playerBadgeResponse(
+      "octocat",
+      new URL("https://gitscout.io/badge/octocat.svg?lang=tr"),
+      "tr"
+    )
+
+    expect(response.status).toBe(308)
+    expect(response.headers.get("Location")).toBe("/badge/Octocat.svg?lang=tr")
+  })
+
+  it("returns 200 SVG with player rating and cache headers when URL is canonical", async () => {
+    vi.mocked(getBadgePlayer).mockResolvedValue({ player: PLAYER, rank: 1 })
+
+    const response = await playerBadgeResponse(
+      "Octocat",
+      new URL("https://gitscout.io/badge/Octocat.svg?lang=tr"),
+      "tr"
+    )
+
+    expect(response.status).toBe(200)
+    expect(response.headers.get("Content-Type")).toBe("image/svg+xml; charset=utf-8")
+    expect(response.headers.get("Cache-Control")).toContain("public")
+    const svg = await response.text()
+    expect(svg).toContain("88")
+  })
+})

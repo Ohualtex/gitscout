@@ -7,17 +7,22 @@ import { getLangParam } from "@/helpers/localized-url"
 import { useViewer } from "@/hooks/use-viewer"
 
 import { buttonVariants } from "@/components/ui/button"
-import { CountryProgressBar } from "@/features/scout/components/CountryProgressBar"
 import { InviteButton } from "@/features/scout/components/InviteButton"
 import { MiniPlayerCard } from "@/features/scout/components/MiniPlayerCard"
 import { PageHeader } from "@/features/scout/components/PageHeader"
 import { PlayerCardMedium } from "@/features/scout/components/PlayerCardMedium"
-import { COUNTRY_FLAGS, FLAG_CLASS } from "@/features/scout/constants/country-flag.constants"
-import { serializeCountry } from "@/features/scout/helpers/filter-params"
-import { countryName } from "@/features/scout/helpers/player-country"
-import { number } from "@/features/scout/helpers/player-text"
-import { useCountryTop } from "@/features/scout/hooks/use-country-top"
-import type { CountryTop } from "@/features/scout/types/player.types"
+import { TopIcon } from "@/features/scout/components/TopIcon"
+import { TopProgressBar } from "@/features/scout/components/TopProgressBar"
+import { serializeCountry, serializeLanguage } from "@/features/scout/helpers/filter-params"
+import {
+  topFullTable,
+  topIntro,
+  topLockedLead,
+  topName,
+  topTitle
+} from "@/features/scout/helpers/top-text"
+import { useTop } from "@/features/scout/hooks/use-top"
+import type { Top } from "@/features/scout/types/player.types"
 import * as m from "@/paraglide/messages.js"
 
 const routeApi = getRouteApi("/{-$lang}/top/$country")
@@ -28,26 +33,24 @@ const routeApi = getRouteApi("/{-$lang}/top/$country")
  */
 const PODIUM_SIZE = 4
 
-/** One country's page: its top 100 once it has enough developers, otherwise how close it is and an invite. */
-export function CountryTopPage() {
+/** One country's or language's page: its top 100 once it has enough developers, otherwise how close it is and an invite. */
+export function TopPage() {
   const { country: slug } = routeApi.useParams()
-  const { data } = useCountryTop(slug)
-  const Flag = COUNTRY_FLAGS[data.country]
-  const name = countryName(data.country)
+  const { data } = useTop(slug)
   const lang = getLangParam()
 
   return (
     <main
       id="main-content"
       tabIndex={-1}
-      className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-10 px-4 pt-6 pb-20 outline-none sm:px-6"
+      className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-4 pt-2 pb-20 outline-none sm:px-6"
     >
       <Link
         to="/{-$lang}/top"
         params={{ lang }}
-        className="inline-flex items-center gap-1.5 self-start rounded-sm text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        className={buttonVariants({ variant: "ghost", size: "sm", className: "-ms-2 w-fit ps-2" })}
       >
-        <ArrowLeft aria-hidden className="size-4" />
+        <ArrowLeft aria-hidden />
         {m.top_back()}
       </Link>
       <div className="flex flex-col gap-10">
@@ -55,45 +58,30 @@ export function CountryTopPage() {
           align={data.unlocked ? "center" : "start"}
           eyebrow={
             <span className="inline-flex items-center gap-2">
-              <Flag aria-hidden className={cn(FLAG_CLASS, "h-3.5")} />
-              {name}
+              <TopIcon subject={data} flagClassName="h-3.5" />
+              {topName(data)}
             </span>
           }
-          title={
-            data.unlocked
-              ? m.top_country_title({ country: name, count: data.players.length })
-              : m.top_locked_title({ country: name })
-          }
+          title={topTitle(data)}
         >
-          {data.unlocked ? <CountryIntro data={data} /> : null}
+          {data.unlocked ? <TopIntro data={data} /> : null}
         </PageHeader>
-        {data.unlocked ? (
-          <UnlockedCountry data={data} name={name} />
-        ) : (
-          <LockedCountry data={data} />
-        )}
+        {data.unlocked ? <UnlockedTop data={data} /> : <LockedTop data={data} />}
       </div>
     </main>
   )
 }
 
-function CountryIntro({ data }: { data: CountryTop }) {
-  const counts = data.rarityCounts
+function TopIntro({ data }: { data: Top }) {
   return (
     <p className="max-w-2xl font-mono text-balance text-muted-foreground">
-      {m.top_country_intro({
-        count: number(data.total),
-        icon: number(counts.icon),
-        gold: number(counts.gold),
-        silver: number(counts.silver),
-        bronze: number(counts.bronze)
-      })}{" "}
+      {topIntro(data)}{" "}
       {data.topPosition ? m.top_country_intro_role({ role: data.topPosition }) : null}
     </p>
   )
 }
 
-function UnlockedCountry({ data, name }: { data: CountryTop; name: string }) {
+function UnlockedTop({ data }: { data: Top }) {
   const lang = getLangParam()
   const { data: viewer } = useViewer()
   // The podium already shows the top four big, so only cards from #5 on are marked.
@@ -139,7 +127,7 @@ function UnlockedCountry({ data, name }: { data: CountryTop; name: string }) {
               >
                 <span
                   className={cn(
-                    "text-center font-mono text-[11px] font-bold tabular-nums",
+                    "text-center font-mono text-xs font-bold tabular-nums",
                     mine ? "text-foreground" : "text-muted-foreground"
                   )}
                 >
@@ -151,7 +139,7 @@ function UnlockedCountry({ data, name }: { data: CountryTop; name: string }) {
                     mine && "ring-2 ring-primary ring-offset-2 ring-offset-background"
                   )}
                 >
-                  <MiniPlayerCard player={player} showFlag={false} />
+                  <MiniPlayerCard player={player} showFlag={data.kind === "language"} />
                 </div>
               </li>
             )
@@ -162,29 +150,33 @@ function UnlockedCountry({ data, name }: { data: CountryTop; name: string }) {
       <Link
         to="/{-$lang}/leaderboard"
         params={{ lang }}
-        search={{ country: serializeCountry(data.country) }}
+        search={
+          data.kind === "country"
+            ? { country: serializeCountry(data.country) }
+            : { language: serializeLanguage(data.language) }
+        }
         className={buttonVariants({ variant: "outline", className: "self-center" })}
       >
-        {m.top_country_full_table({ country: name, count: data.total })}
+        {topFullTable(data)}
         <ArrowRight aria-hidden />
       </Link>
     </>
   )
 }
 
-function LockedCountry({ data }: { data: CountryTop }) {
+function LockedTop({ data }: { data: Top }) {
   const lang = getLangParam()
-  const name = countryName(data.country)
+  const name = topName(data)
   const missing = Math.max(0, data.min - data.total)
 
   return (
     <>
       <section className="surface flex max-w-2xl flex-col gap-4 p-5">
-        <p className="text-pretty">{m.top_locked_lead({ min: data.min, count: data.total })}</p>
-        <CountryProgressBar total={data.total} min={data.min} />
-        <p className="text-sm font-medium">{m.top_missing({ missing, country: name })}</p>
+        <p className="text-pretty">{topLockedLead(data)}</p>
+        <TopProgressBar total={data.total} min={data.min} />
+        <p className="text-sm font-medium">{m.top_missing({ missing, name })}</p>
         <div className="flex flex-wrap gap-2">
-          <InviteButton country={data.country} slug={data.slug} variant="default" />
+          <InviteButton name={name} slug={data.slug} variant="default" />
           <Link
             to="/{-$lang}"
             params={{ lang }}
@@ -196,14 +188,14 @@ function LockedCountry({ data }: { data: CountryTop }) {
       </section>
 
       {data.players.length > 0 ? (
-        <section className="flex flex-col gap-3" aria-labelledby="members-heading">
-          <h2 id="members-heading" className="text-lg font-semibold">
+        <section className="flex flex-col gap-4" aria-labelledby="members-heading">
+          <h2 id="members-heading" className="text-xl font-semibold">
             {m.top_locked_members()}
           </h2>
           <ul className="grid grid-cols-3 gap-3 sm:grid-cols-5 lg:grid-cols-8">
             {data.players.map((player) => (
               <li key={player.login}>
-                <MiniPlayerCard player={player} showFlag={false} />
+                <MiniPlayerCard player={player} showFlag={data.kind === "language"} />
               </li>
             ))}
           </ul>

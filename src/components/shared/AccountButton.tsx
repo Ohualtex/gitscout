@@ -1,39 +1,52 @@
 import { Link } from "@tanstack/react-router"
-import { IdCard, LogIn, LogOut, Settings } from "lucide-react"
+import { LogIn } from "lucide-react"
+import { cn } from "cn"
 
 import { avatarSrc } from "@/helpers/avatar-src"
 import { getLangParam } from "@/helpers/localized-url"
 
-import { useLogout, useViewer } from "@/hooks/use-viewer"
+import { useSignedInHint } from "@/hooks/use-signed-in-hint"
+import { useViewer } from "@/hooks/use-viewer"
 
+import { AccountMenuItems } from "@/components/shared/AccountMenuItems"
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
   DropdownMenuTrigger
 } from "@/components/ui/dropdown-menu"
 import * as m from "@/paraglide/messages.js"
 
 const linkClass =
-  "inline-flex min-h-6 items-center gap-1.5 rounded-sm font-mono text-sm text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 data-[status=active]:text-foreground"
+  "inline-flex min-h-6 items-center gap-1.5 rounded-sm font-mono text-sm whitespace-nowrap text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 data-[status=active]:text-foreground"
 
 /**
  * Başlıktaki giriş düğmesi. Giriş isteğe bağlı: girişsiz kişi bilgilendirme sayfasına gider.
- * Giriş durumu ilk çizimden sonra gelir; o ana kadar yer tutucu görünür, başlık kaymaz.
+ * Until the viewer arrives it draws what this browser last saw, so the header doesn't move.
  */
 export function AccountButton() {
   const lang = getLangParam()
   const { data: viewer, isPending } = useViewer()
-  const logout = useLogout()
 
-  if (isPending) return <span aria-hidden className="size-6" />
+  useSignedInHint(viewer)
 
   if (!viewer) {
     return (
-      <Link to="/{-$lang}/login" params={{ lang }} className={linkClass}>
-        <LogIn aria-hidden className="size-4" />
-        <span className="max-sm:sr-only">{m.account_login()}</span>
-      </Link>
+      <>
+        <Link
+          to="/{-$lang}/login"
+          params={{ lang }}
+          className={cn(linkClass, isPending && "in-data-signed-in:hidden")}
+        >
+          <LogIn aria-hidden className="size-4" />
+          <span className="max-md:sr-only">{m.account_login()}</span>
+        </Link>
+        {isPending ? (
+          <span
+            aria-hidden
+            className="hidden size-7 rounded-full bg-muted ring-1 ring-border in-data-signed-in:block"
+          />
+        ) : null}
+      </>
     )
   }
 
@@ -52,24 +65,7 @@ export function AccountButton() {
         />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-auto min-w-40">
-        <DropdownMenuItem
-          render={<Link to="/{-$lang}/u/$username" params={{ lang, username: viewer.login }} />}
-        >
-          <IdCard aria-hidden />
-          {m.account_my_card()}
-        </DropdownMenuItem>
-        <DropdownMenuItem render={<Link to="/{-$lang}/settings" params={{ lang }} />}>
-          <Settings aria-hidden />
-          {m.account_settings()}
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          variant="destructive"
-          disabled={logout.isPending}
-          onClick={() => logout.mutate()}
-        >
-          <LogOut aria-hidden />
-          {m.account_logout()}
-        </DropdownMenuItem>
+        <AccountMenuItems login={viewer.login} />
       </DropdownMenuContent>
     </DropdownMenu>
   )

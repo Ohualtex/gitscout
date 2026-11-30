@@ -1,3 +1,4 @@
+import type { Sql } from "postgres"
 import { z } from "zod"
 
 import { CARD_FACES } from "@/constants/account.constants"
@@ -7,17 +8,20 @@ import type { Team } from "@/constants/team.constants"
 
 import { getDb, getRefreshDb } from "@/lib/db"
 
+import { LANGUAGE_MIN_SHARE } from "@/features/scout/constants/language.constants"
 import { COUNTRIES, HIDDEN_COUNTRY } from "@/features/scout/constants/player-country.constants"
 import { REFRESH, SCORE_VERSION } from "@/features/scout/constants/scoring.constants"
 import { isBirthdayToday } from "@/features/scout/helpers/birthday"
 import { isGithubStar } from "@/features/scout/helpers/github-star"
 import { gitscoutBadges } from "@/features/scout/helpers/gitscout-badges"
 import { toListPlayer } from "@/features/scout/helpers/list-player"
+import { mainLanguageNames } from "@/features/scout/helpers/player-language"
 import { scorePlayer } from "@/features/scout/helpers/score-player"
 import { isWomensDay } from "@/features/scout/helpers/special-days"
 import {
   listPlayerSchema,
   scoredPlayerSchema,
+  socialLinksSchema,
   storedPlayerSchema
 } from "@/features/scout/schemas/player.schema"
 import type { ListPlayer, ScoredPlayer, StoredPlayer } from "@/features/scout/types/player.types"
@@ -48,12 +52,8 @@ function scoreStored(stored: StoredPlayer): ScoredPlayer {
   return scorePlayer(stored, new Date(stored.fetchedAt))
 }
 
-/**
- * Bir liste isteğinde en fazla bu kadar eski özet yeniden puanlanır. Formül sürümü artınca bütün
- * oyuncular birden eskir; hepsini tek istekte puanlamak ~11 MB ham veri okur ve rolün 8 sn'lik
- * `statement_timeout` sınırına takılıp siteyi düşürür. Kalanlar o arada eski özetleriyle görünür.
- */
-const RESCORE_PER_REQUEST = 25
+/** Local development only: outdated summaries the list rescores in memory, so a formula trial shows up there. */
+const DEV_RESCORE_LIMIT = 25
 
 /**
  * Yerel geliştirme canlı veritabanına bağlı. Yereldeki bir formül denemesi canlı puanların üstüne
@@ -65,9 +65,8 @@ const PERSIST_RESCORE = !import.meta.env.DEV
 const isOutdated = (version: number) => version < SCORE_VERSION
 
 /** Eski formül sürümüyle yazılmış özetleri ham veriden yeniden hesaplar ve tek sorguyla günceller. */
-async function rescore(logins: string[]): Promise<ScoredPlayer[]> {
+async function rescore(logins: string[], sql: Sql = getDb()): Promise<ScoredPlayer[]> {
   if (logins.length === 0) return []
-  const sql = getDb()
   const rows = z
     .array(factsRowSchema)
     .parse(await sql`select login, facts, fetched_at from players where login in ${sql(logins)}`)
@@ -121,19 +120,37 @@ function withAccount<T extends ListPlayer | ScoredPlayer>(player: T, account: Ac
   }
 }
 
+/** How far back `changedAt` reaches; longer than a kept profile may live. */
+export const CHANGED_HOURS = 30
+
+const byRank = (a: ListPlayer, b: ListPlayer) =>
+  b.ovrExact - a.ovrExact || a.login.localeCompare(b.login)
+
+/** The list with `changed` players replaced or added, back in rank order. */
+export function mergeListPlayers(players: ListPlayer[], changed: ListPlayer[]): ListPlayer[] {
+  const merged = new Map(players.map((player) => [keyOf(player.login), player]))
+  for (const player of changed) merged.set(keyOf(player.login), player)
+  return [...merged.values()].sort(byRank)
+}
+
 /** Bütün oyuncular, genel puana göre sıralı. */
 const listRowSchema = accountColumnsSchema.extend({
   login: z.string(),
   summary: listPlayerSchema,
-  score_version: z.number()
+  score_version: z.number(),
+  changed_at: z.date().nullable()
 })
 
 /**
  * Bütün oyuncular, liste ekranlarının ihtiyacı kadar veriyle, genel puana göre sıralı. Hafifletme
  * SQL'de yapılır: veritabanı uzak bölgede olduğu için taşınan her bayt istek süresine yansır.
  * Rol dağılımı, repolar, arşetip ve stat parçaları atılır; statlardan yalnızca görünen puan kalır.
+ * With `since`, only the players added, refreshed or whose account changed after it. `changedAt` tells, for
+ * the recent ones, when that last happened: a profile kept from before it is out of date.
  */
-export async function getListPlayers(): Promise<{ players: ListPlayer[]; pending: number }> {
+export async function getListPlayers(
+  since?: Date
+): Promise<{ players: ListPlayer[]; changedAt: Record<string, number> }> {
   const sql = getDb()
   const rows = z.array(listRowSchema).parse(
     await sql`
@@ -142,28 +159,45 @@ export async function getListPlayers(): Promise<{ players: ListPlayer[]; pending
           || jsonb_build_object('stats', (
             select jsonb_object_agg(k, jsonb_build_object('key', k, 'value', v -> 'value'))
             from jsonb_each(p.scored -> 'stats') as s(k, v)
+          ), 'languages', jsonb_path_query_array(
+            p.scored,
+            '$.positionBreakdown.languages[*] ? (@.share >= $min).name',
+            jsonb_build_object('min', ${LANGUAGE_MIN_SHARE}::numeric)
           )) as summary,
         coalesce(a.eligible, false) as verified,
-        p.country as claimed_country
+        p.country as claimed_country,
+        case when greatest(p.created_at, p.fetched_at, a.updated_at) > now() - make_interval(hours => ${CHANGED_HOURS})
+          then greatest(p.created_at, p.fetched_at, a.updated_at) end as changed_at
       from players p
       -- Linked by GitHub's account id, never the login: a login can change hands.
       left join accounts a on a.github_id = p.github_id
+      ${
+        since
+          ? sql`where p.created_at > ${since} or p.fetched_at > ${since} or a.updated_at > ${since}`
+          : sql``
+      }
       order by p.ovr desc, p.login
     `
   )
 
-  const outdated = rows.filter((row) => isOutdated(row.score_version)).map((row) => row.login)
+  // A visitor's request never rescores the list: each card's raw data is ~55 KB, and parallel servers would
+  // read the same cards again. The hourly job does it; until then the older summaries show.
+  const outdated = PERSIST_RESCORE
+    ? []
+    : rows.filter((row) => isOutdated(row.score_version)).map((row) => row.login)
   const rescored = new Map(
-    (await rescore(outdated.slice(0, RESCORE_PER_REQUEST))).map((player) => [
+    (await rescore(outdated.slice(0, DEV_RESCORE_LIMIT))).map((player) => [
       keyOf(player.login),
-      toListPlayer(player)
+      { ...toListPlayer(player), languages: mainLanguageNames(player) }
     ])
   )
-  const players = rows.map((row) => withAccount(rescored.get(keyOf(row.login)) ?? row.summary, row))
   return {
-    players: players.sort((a, b) => b.ovrExact - a.ovrExact || a.login.localeCompare(b.login)),
-    // Yerelde yazılmadığı için hiç azalmaz; önbelleği kısaltmamak için sıfır sayılır.
-    pending: PERSIST_RESCORE ? Math.max(0, outdated.length - rescored.size) : 0
+    players: rows
+      .map((row) => withAccount(rescored.get(keyOf(row.login)) ?? row.summary, row))
+      .sort(byRank),
+    changedAt: Object.fromEntries(
+      rows.flatMap((row) => (row.changed_at ? [[row.login, row.changed_at.getTime()]] : []))
+    )
   }
 }
 
@@ -181,20 +215,26 @@ function resolveCardFace(
   return undefined
 }
 
-export async function getScoredPlayer(login: string): Promise<ScoredPlayer | null> {
+const profileRowSchema = summaryRowSchema.extend(accountColumnsSchema.shape).extend({
+  birth_month_day: z.string().nullable(),
+  utc_offset_minutes: z.number().nullable(),
+  female: z.boolean(),
+  card_face: z.enum(CARD_FACES).nullable().catch(null),
+  favorite_team: z.enum(TEAMS).nullable().catch(null),
+  social_links: socialLinksSchema.nullable(),
+  dream_team: z.array(z.string()),
+  seasons: z.array(z.number())
+})
+
+type ProfileRow = z.infer<typeof profileRowSchema>
+
+/** A profile's own data: the card, the dream team's logins in slot order and the frozen seasons, newest first. */
+export type Profile = { player: ScoredPlayer; dreamTeam: string[]; seasons: number[] }
+
+async function readProfileRows(logins: string[]): Promise<ProfileRow[]> {
   const sql = getDb()
-  const rows = z
-    .array(
-      summaryRowSchema.extend(accountColumnsSchema.shape).extend({
-        birth_month_day: z.string().nullable(),
-        utc_offset_minutes: z.number().nullable(),
-        female: z.boolean(),
-        card_face: z.enum(CARD_FACES).nullable().catch(null),
-        favorite_team: z.enum(TEAMS).nullable().catch(null)
-      })
-    )
-    .parse(
-      await sql`
+  return z.array(profileRowSchema).parse(
+    await sql`
       select p.login, p.scored, p.score_version,
         coalesce(a.eligible, false) as verified,
         p.country as claimed_country,
@@ -202,19 +242,30 @@ export async function getScoredPlayer(login: string): Promise<ScoredPlayer | nul
         coalesce(a.eligible and a.gender = 'female', false) as female,
         case when a.eligible then a.card_face end as card_face,
         case when a.eligible then a.favorite_team end as favorite_team,
+        p.facts -> 'socialLinks' as social_links,
         -- Ham veri yalnızca doğum tarihi girilmişse ve yalnızca bu alan için okunur.
         case when a.eligible and a.birth_date is not null
-          then (p.facts ->> 'utcOffsetMinutes')::int end as utc_offset_minutes
+          then (p.facts ->> 'utcOffsetMinutes')::int end as utc_offset_minutes,
+        -- Only verified accounts have a dream team, the same rule as every other profile field.
+        coalesce((
+          select jsonb_agg(d.player_login order by d.slot)
+          from dream_team_picks d
+          where a.eligible and d.github_id = a.github_id
+        ), '[]') as dream_team,
+        coalesce((
+          select jsonb_agg(s.year order by s.year desc)
+          from seasons s
+          where s.github_id = p.github_id or (p.github_id is null and s.login = p.login)
+        ), '[]') as seasons
       from players p
       -- Linked by GitHub's account id, never the login: a login can change hands.
       left join accounts a on a.github_id = p.github_id
-      where p.login = ${keyOf(login)}
+      where p.login in ${sql(logins.map(keyOf))}
     `
-    )
-  const row = rows[0]
-  if (!row) return null
-  const player = isOutdated(row.score_version) ? (await rescore([row.login]))[0] : row.scored
-  if (!player) return null
+  )
+}
+
+function toProfile(row: ProfileRow, scored: ScoredPlayer): Profile {
   // Doğum tarihinin kendisi tarayıcıya gitmez; yalnızca bugün doğum günü olup olmadığı.
   const birthday =
     row.birth_month_day !== null &&
@@ -223,11 +274,44 @@ export async function getScoredPlayer(login: string): Promise<ScoredPlayer | nul
   const womensDay = row.female && isWomensDay(new Date())
   const cardFace = resolveCardFace(row.login, row.card_face, row.favorite_team)
   return {
-    ...withAccount(player, row),
-    ...(birthday ? { birthdayToday: true } : {}),
-    ...(womensDay ? { womensDayToday: true } : {}),
-    ...(cardFace ? { cardFace } : {})
+    player: {
+      ...withAccount(scored, row),
+      ...(birthday ? { birthdayToday: true } : {}),
+      ...(womensDay ? { womensDayToday: true } : {}),
+      ...(cardFace ? { cardFace } : {}),
+      ...(row.social_links ? { socialLinks: row.social_links } : {})
+    },
+    dreamTeam: row.dream_team,
+    seasons: row.seasons
   }
+}
+
+/** One profile as it stands now. */
+export async function getProfile(login: string): Promise<Profile | null> {
+  const [row] = await readProfileRows([login])
+  if (!row) return null
+  const player = isOutdated(row.score_version) ? (await rescore([row.login]))[0] : row.scored
+  return player ? toProfile(row, player) : null
+}
+
+/**
+ * The profiles that can be kept for a day, by lowercase login. Left out: cards whose look depends on the day
+ * (a birthday, Women's Day) and cards scored by an older formula; `complete` says whether any of the latter was.
+ */
+export async function getCacheableProfiles(
+  logins: string[]
+): Promise<{ profiles: Record<string, Profile>; complete: boolean }> {
+  const rows = await readProfileRows(logins)
+  const current = rows.filter((row) => !isOutdated(row.score_version))
+  const cacheable = current.filter((row) => row.birth_month_day === null && !row.female)
+  return {
+    profiles: Object.fromEntries(cacheable.map((row) => [row.login, toProfile(row, row.scored)])),
+    complete: current.length === rows.length
+  }
+}
+
+export async function getScoredPlayer(login: string): Promise<ScoredPlayer | null> {
+  return (await getProfile(login))?.player ?? null
 }
 
 /**
@@ -319,7 +403,7 @@ export async function updateAccountProfileDetails(
     if (logins && logins.length > 0) {
       const [found] = z
         .array(z.object({ count: z.coerce.number() }))
-        .parse(await tx`select count(*) from players where login = any(${sql.array(logins)})`)
+        .parse(await tx`select count(*) from players where login in ${tx(logins)}`)
       if (found?.count !== logins.length) return "unknown-player"
     }
 
@@ -418,11 +502,14 @@ export async function countRecentPlayers(hours = 1): Promise<number> {
 }
 
 /**
- * Son `days` UTC gününde profil görüntülenmeleri (en çok bakılan 300 kişi), küçük harfli kullanıcı adına göre.
- * Hazır kapışmalarda kimin daha sık çıkacağını belirler. Sayaç tabloları yardımcı veridir: okunamazsa
- * hata raporlanır ve boş döner, liste ve kapışma sayfası ağırlıksız çalışmaya devam eder.
+ * Profile views over the last `days` UTC days by lowercase login, for the `limit` most viewed people (null: everyone).
+ * Weighs the ready-made duels and fills the leaderboard's views column. The counters are side data: when they
+ * can't be read the error is reported and the result is empty, so the pages keep working without them.
  */
-export async function getRecentProfileViews(days = 7): Promise<Record<string, number>> {
+export async function getRecentProfileViews(
+  days: number,
+  limit: number | null
+): Promise<Record<string, number>> {
   try {
     const sql = getDb()
     const rows = z.array(z.object({ login: z.string(), views: z.coerce.number() })).parse(
@@ -432,7 +519,7 @@ export async function getRecentProfileViews(days = 7): Promise<Record<string, nu
         where day > (now() at time zone 'utc')::date - ${days}::int
         group by login
         order by views desc
-        limit 300
+        limit ${limit}::int
       `
     )
     return Object.fromEntries(rows.map((row) => [row.login, row.views]))
@@ -440,6 +527,26 @@ export async function getRecentProfileViews(days = 7): Promise<Record<string, nu
     console.error("Could not read profile views", error)
     return {}
   }
+}
+
+/**
+ * Everyone's contributions per week over the last `weeks` full weeks by lowercase login, oldest first. The
+ * newest stored week is left out: it is still running, so every line would end in a fall.
+ */
+export async function getWeeklyTrends(weeks: number): Promise<Map<string, number[]>> {
+  const sql = getDb()
+  const rows = z.array(z.object({ login: z.string(), weeks: z.array(z.number()) })).parse(
+    await sql`
+      select login, jsonb_path_query_array(
+        scored -> 'year' -> 'weeklyTotals',
+        '$[last - $weeks to last - 1]',
+        jsonb_build_object('weeks', ${weeks}::int)
+      ) as weeks
+      from players
+      where scored -> 'year' ? 'weeklyTotals'
+    `
+  )
+  return new Map(rows.map((row) => [row.login, row.weeks]))
 }
 
 /**
@@ -479,6 +586,26 @@ export async function getStaleLogins(limit: number): Promise<string[]> {
     `
   )
   return rows.map((row) => row.login)
+}
+
+/** Cards scored by an older formula, best first; `exclude` skips the ones this run already tried. */
+export async function getOutdatedLogins(limit: number, exclude: string[]): Promise<string[]> {
+  const sql = getRefreshDb()
+  const rows = z.array(z.object({ login: z.string() })).parse(
+    await sql`
+      select login from players
+      where score_version < ${SCORE_VERSION}
+        ${exclude.length > 0 ? sql`and login not in ${sql(exclude)}` : sql``}
+      order by ovr desc, login
+      limit ${limit}
+    `
+  )
+  return rows.map((row) => row.login)
+}
+
+/** Rescores the given cards from their raw data; returns how many were rescored. */
+export async function rescorePlayers(logins: string[]): Promise<number> {
+  return (await rescore(logins, getRefreshDb())).length
 }
 
 /** Kartın ham verisini ve puan özetini GitHub'dan yeni çekilen veriyle değiştirir. */
@@ -541,25 +668,6 @@ export async function insertSnapshot(takenAt: Date): Promise<number> {
     where not exists (select 1 from players where score_version <> ${SCORE_VERSION})
   `
   return result.count
-}
-
-/**
- * The dream team a verified account picked, in slot order. Only verified accounts count, the same rule as
- * every other profile field; an unclaimed card or an unverified account has none.
- */
-export async function getDreamTeamLogins(login: string): Promise<string[]> {
-  const sql = getDb()
-  const rows = z.array(z.object({ player_login: z.string() })).parse(
-    await sql`
-        select d.player_login
-        from players p
-        join accounts a on a.github_id = p.github_id
-        join dream_team_picks d on d.github_id = a.github_id
-        where p.login = ${keyOf(login)} and a.eligible
-        order by d.slot
-      `
-  )
-  return rows.map((row) => row.player_login)
 }
 
 const seasonFactsSchema = z.object({
@@ -694,19 +802,4 @@ export async function getUnfrozenLogins(year: number, limit: number): Promise<st
     `
   )
   return rows.map((row) => row.login)
-}
-
-/** Years with a frozen season for the player, newest first; the profile links each one. */
-export async function getFrozenSeasonYears(login: string): Promise<number[]> {
-  const sql = getDb()
-  const rows = z.array(z.object({ year: z.number() })).parse(
-    await sql`
-      select s.year
-      from players p
-      join seasons s on s.github_id = p.github_id or (p.github_id is null and s.login = p.login)
-      where p.login = ${keyOf(login)}
-      order by s.year desc
-    `
-  )
-  return rows.map((row) => row.year)
 }
