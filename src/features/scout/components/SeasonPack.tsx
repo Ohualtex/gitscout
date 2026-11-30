@@ -264,17 +264,26 @@ function sideThrow(
   return (target - piece.center[0]) / time
 }
 
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  )
+}
+
 /**
  * The broken pack: each piece is the whole pack cut to its shape. Most are flung off the screen in every
  * direction; a few drop to the bottom of the screen, where they bounce, slide and stay. The paths come from `simulateShard`, played as Web
  * Animations so they keep going without re-rendering.
  */
 function Shards({ login, year, voice }: { login: string; year: number; voice: "own" | "other" }) {
+  const reduced = prefersReducedMotion()
   const rootRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     const root = rootRef.current
-    if (!root) return
+    if (!root || reduced) return
     // The pack is scaled to the screen: the floor and walls are measured in its own, unscaled pixels.
     const rect = root.getBoundingClientRect()
     const scale = rect.width / PACK_W || 1
@@ -309,7 +318,9 @@ function Shards({ login, year, voice }: { login: string; year: number; voice: "o
     return () => {
       for (const animation of animations) animation?.cancel()
     }
-  }, [])
+  }, [reduced])
+
+  if (reduced) return null
 
   return (
     <div
