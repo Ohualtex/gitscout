@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 
 import { Link } from "@tanstack/react-router"
-import { ArrowLeft, Check, Monitor, Smartphone, Swords } from "lucide-react"
+import { ArrowLeft, Check, Swords } from "lucide-react"
 import { cn } from "cn"
 
 import { avatarSrc } from "@/helpers/avatar-src"
@@ -11,13 +11,16 @@ import { useViewer } from "@/hooks/use-viewer"
 
 import { buttonVariants } from "@/components/ui/button"
 import { PageHeader } from "@/features/scout/components/PageHeader"
+import { PlayerCard } from "@/features/scout/components/PlayerCard"
 import { RarityChip } from "@/features/scout/components/RarityChip"
 import { SeasonCardPanel } from "@/features/scout/components/SeasonCardPanel"
 import { SeasonCeremony } from "@/features/scout/components/SeasonCeremony"
 import type { CeremonyFact } from "@/features/scout/components/SeasonCeremony"
-import { SeasonPoster } from "@/features/scout/components/SeasonPoster"
+import { SeasonShareImage } from "@/features/scout/components/SeasonShareImage"
 import { SeasonShareSection } from "@/features/scout/components/SeasonShareSection"
 import { SeasonSnow } from "@/features/scout/components/SeasonSnow"
+import { SEASON_SHARE_SIZES } from "@/features/scout/constants/season-share.constants"
+import type { SeasonShareFormat } from "@/features/scout/constants/season-share.constants"
 import { countryName } from "@/features/scout/helpers/player-country"
 import { number, titleText } from "@/features/scout/helpers/player-text"
 import { prefersReducedMotion } from "@/features/scout/helpers/prefers-reduced-motion"
@@ -32,9 +35,14 @@ import type { Season, SeasonStanding } from "@/features/scout/helpers/season"
 import { useCardDownload } from "@/features/scout/hooks/use-card-download"
 import { useSeason } from "@/features/scout/hooks/use-season"
 import { seasonPackKey, useSeasonOpenedStore } from "@/features/scout/stores/season-opened.store"
+import type { CardOccasion } from "@/features/scout/types/card-preview.types"
 import type { SeasonReport } from "@/features/scout/types/season.types"
 import * as m from "@/paraglide/messages.js"
 import { getLocale } from "@/paraglide/runtime.js"
+
+/** The card's own size in CSS pixels, for its preview in the download dialog. */
+const CARD_WIDTH = 320
+const CARD_HEIGHT = 480
 
 /** Below this many quiet days in a row, a break isn't worth a line in the report. */
 const MIN_BREAK_DAYS = 3
@@ -76,15 +84,32 @@ export function SeasonPage({ username, year }: SeasonPageProps) {
   // The viewer arrives after the first paint; until then the report reads in the third person.
   const voice: Voice = viewer?.login.toLowerCase() === player.login.toLowerCase() ? "own" : "other"
   const {
-    cardRef: landscapeRef,
-    download: downloadLandscape,
-    isDownloading: landscapeDownloading
-  } = useCardDownload(`gitscout-${player.login}-${season.year}-16x9`)
-  const {
-    cardRef: portraitRef,
-    download: downloadPortrait,
-    isDownloading: portraitDownloading
-  } = useCardDownload(`gitscout-${player.login}-${season.year}-9x16`)
+    cardRef: cardImageRef,
+    download: downloadCard,
+    isDownloading: cardDownloading
+  } = useCardDownload(`gitscout-${player.login}-${season.year}`)
+  const story = useCardDownload(`gitscout-${player.login}-${season.year}-story`)
+  const square = useCardDownload(`gitscout-${player.login}-${season.year}-square`)
+  const wide = useCardDownload(`gitscout-${player.login}-${season.year}-wide`)
+  // Every season image shows the same face; it's a season card, so the New Year face comes first.
+  const [face, setFace] = useState<CardOccasion | null>("new-year")
+  const faces: (CardOccasion | null)[] = [
+    "new-year",
+    null,
+    ...(data.card.cardFace ? [data.card.cardFace] : [])
+  ]
+  const shareImage = (format: SeasonShareFormat, ref?: typeof story.cardRef) => (
+    <SeasonShareImage
+      ref={ref}
+      format={format}
+      card={data.card}
+      season={season}
+      career={data.career}
+      ranking={data.ranking}
+      language={player.positionBreakdown.languages[0] ?? null}
+      occasion={face}
+    />
+  )
   const top = standingTop(data.standing)
   // Light snow all the time; a flurry while the pack opens, then it settles back.
   const [flurry, setFlurry] = useState(false)
@@ -140,9 +165,6 @@ export function SeasonPage({ username, year }: SeasonPageProps) {
     setCeremony("on")
   }
 
-  const standingText =
-    top === null ? null : `${m.season_standing_value({ pct: top })} · ${poolName(data.standing)}`
-
   return (
     <main
       id="main-content"
@@ -173,48 +195,45 @@ export function SeasonPage({ username, year }: SeasonPageProps) {
         <aside className="flex flex-col items-center gap-4 md:sticky md:top-6">
           <SeasonCardPanel
             player={data.card}
-            year={season.year}
             waiting={ceremony === "on"}
             arrived={landed}
             focusDownload={focusDownload}
             slotRef={slotRef}
             onReopen={reopen}
+            faces={{ value: face, options: faces, onChange: setFace }}
             downloads={[
               {
-                id: "landscape",
-                label: m.season_download_landscape(),
-                icon: Monitor,
-                width: 960,
-                height: 540,
-                preview: (
-                  <SeasonPoster
-                    format="landscape"
-                    player={data.card}
-                    season={season}
-                    career={data.career}
-                    standingText={standingText}
-                  />
-                ),
-                onSelect: downloadLandscape,
-                busy: landscapeDownloading
+                id: "card",
+                label: m.season_download_card(),
+                width: CARD_WIDTH,
+                height: CARD_HEIGHT,
+                preview: <PlayerCard player={data.card} occasion={face ?? undefined} />,
+                onSelect: downloadCard,
+                busy: cardDownloading
               },
               {
-                id: "portrait",
-                label: m.season_download_portrait(),
-                icon: Smartphone,
-                width: 540,
-                height: 960,
-                preview: (
-                  <SeasonPoster
-                    format="portrait"
-                    player={data.card}
-                    season={season}
-                    career={data.career}
-                    standingText={standingText}
-                  />
-                ),
-                onSelect: downloadPortrait,
-                busy: portraitDownloading
+                id: "story",
+                label: m.season_download_story(),
+                ...SEASON_SHARE_SIZES.story,
+                preview: shareImage("story"),
+                onSelect: story.download,
+                busy: story.isDownloading
+              },
+              {
+                id: "square",
+                label: m.season_download_square(),
+                ...SEASON_SHARE_SIZES.square,
+                preview: shareImage("square"),
+                onSelect: square.download,
+                busy: square.isDownloading
+              },
+              {
+                id: "wide",
+                label: m.season_download_wide(),
+                ...SEASON_SHARE_SIZES.wide,
+                preview: shareImage("wide"),
+                onSelect: wide.download,
+                busy: wide.isDownloading
               }
             ]}
           />
@@ -261,24 +280,12 @@ export function SeasonPage({ username, year }: SeasonPageProps) {
         final={data.final}
       />
 
-      {/* Off-screen copy that the download captures; the inner node has no position of its own. */}
+      {/* Off-screen copies that the downloads capture; the inner nodes have no position of their own. */}
       <div aria-hidden inert className="pointer-events-none fixed top-0 -left-[10000px]">
-        <SeasonPoster
-          ref={landscapeRef}
-          format="landscape"
-          player={data.card}
-          season={season}
-          career={data.career}
-          standingText={standingText}
-        />
-        <SeasonPoster
-          ref={portraitRef}
-          format="portrait"
-          player={data.card}
-          season={season}
-          career={data.career}
-          standingText={standingText}
-        />
+        <PlayerCard ref={cardImageRef} player={data.card} occasion={face ?? undefined} />
+        {shareImage("story", story.cardRef)}
+        {shareImage("square", square.cardRef)}
+        {shareImage("wide", wide.cardRef)}
       </div>
     </main>
   )
