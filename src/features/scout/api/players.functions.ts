@@ -75,7 +75,12 @@ import {
   isFreezeWindow,
   isSeasonClosed
 } from "@/features/scout/helpers/season-freeze"
-import { seasonRanking } from "@/features/scout/helpers/season-highlight"
+import {
+  seasonFieldRank,
+  seasonLanguageRank,
+  seasonRival
+} from "@/features/scout/helpers/season-highlight"
+import type { SeasonRival } from "@/features/scout/helpers/season-highlight"
 import { similarPlayers } from "@/features/scout/helpers/similar-players"
 import { leaderboardSearchSchema } from "@/features/scout/schemas/leaderboard-search.schema"
 import { addPlayerSchema, usernameSchema } from "@/features/scout/schemas/player.schema"
@@ -155,9 +160,28 @@ export const getPlayer = createServerFn({ method: "GET" })
  * The season page. A closed season is read from its frozen row (frozen on first view if the hourly job
  * hasn't reached the player yet); an open one is computed from the card's rolling calendar.
  */
+const rivalOf = (rival: SeasonRival | null) => ({
+  rival: rival?.player ?? null,
+  rivalLocal: rival?.local ?? false
+})
+
 export const getSeason = createServerFn({ method: "GET" })
-  .validator(z.object({ username: z.string(), year: z.number().int().optional() }))
-  .handler(async ({ data }): Promise<SeasonReport> => {
+  .validator(
+    z.object({
+      username: z.string(),
+      year: z.number().int().optional(),
+      // The page's language picks the rival's pool, so each language is its own report.
+      locale: z.enum(["en", "tr"]).default("en")
+    })
+  )
+  .handler(({ data }) => loadSeasonReport(data))
+
+/**
+ * One player's season report, for the page and for its link preview. Throws `notFound` when the player or
+ * the season can't be shown.
+ */
+export const loadSeasonReport = createServerOnlyFn(
+  async (data: { username: string; year?: number; locale: "en" | "tr" }): Promise<SeasonReport> => {
     const username = usernameSchema.safeParse(data.username)
     if (!username.success) throw notFound()
     const year = data.year ?? SEASON_YEAR
@@ -198,10 +222,13 @@ export const getSeason = createServerFn({ method: "GET" })
       generatedAt: now.toISOString(),
       career: source.yearly.filter((entry) => entry.year <= year).sort((a, b) => a.year - b.year),
       standing: seasonStanding(self ?? player, all),
-      ranking: seasonRanking(self ?? toListPlayer(player), all),
-      rival: similarPlayers(player, all, 1)[0] ?? null
+      fieldRank: seasonFieldRank(self ?? toListPlayer(player), all),
+      ...rivalOf(seasonRival(self ?? toListPlayer(player), all, data.locale)),
+      // From the same cached list as the rest: no extra query.
+      languageRank: seasonLanguageRank(self ?? toListPlayer(player), all)
     }
-  })
+  }
+)
 
 /** Rows in each home page top list. */
 const HOME_TOP_LIMIT = 10
