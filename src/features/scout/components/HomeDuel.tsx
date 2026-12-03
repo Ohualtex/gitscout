@@ -1,136 +1,68 @@
-import { useRef, useState } from "react"
-
-import { Link, useNavigate } from "@tanstack/react-router"
+import { Link } from "@tanstack/react-router"
 import { Swords } from "lucide-react"
 import { cn } from "cn"
-import { toast } from "sonner"
 
-import { trackEvent } from "@/lib/analytics"
 import { avatarSrc } from "@/helpers/avatar-src"
 import { getLangParam } from "@/helpers/localized-url"
 
-import { Button } from "@/components/ui/button"
-import { PlayerCombobox } from "@/features/scout/components/PlayerCombobox"
+import { buttonVariants } from "@/components/ui/button"
 import { RarityChip } from "@/features/scout/components/RarityChip"
 import { STAT_TIER_TEXT } from "@/features/scout/constants/stat-tier.constants"
-import { pickShowcaseDuel } from "@/features/scout/helpers/duel"
+import { computeDuel, pickShowcaseDuel } from "@/features/scout/helpers/duel"
 import type { Duel, DuelSide } from "@/features/scout/helpers/duel"
-import { errorText } from "@/features/scout/helpers/error-text"
-import { toListPlayer } from "@/features/scout/helpers/list-player"
 import { statLabel, statShort } from "@/features/scout/helpers/player-text"
 import { statTier } from "@/features/scout/helpers/stat-tier"
-import { useAddPlayer } from "@/features/scout/hooks/use-add-player"
 import type { ListPlayer } from "@/features/scout/types/player.types"
 import * as m from "@/paraglide/messages.js"
-
-const INPUT_ID = "home-duel-search"
 
 type HomeDuelProps = {
   /** The top of the list; the sample duel is picked from it, so the section needs no request of its own. */
   players: ListPlayer[]
+  /** A fixed pair to show instead, left then right; used only when it has both players. */
+  pair?: ListPlayer[]
 }
 
 /**
- * The home page's invitation to a duel: one search that finds you a close rival, beside a sample duel
- * from the top of the list that plays its six rounds out. Hidden when the list has fewer than two players.
+ * The home page's invitation to a duel: a sample duel from the top of the list that plays its six
+ * rounds out, and a button to the duel page. Hidden when the list has fewer than two players.
  */
-export function HomeDuel({ players }: HomeDuelProps) {
-  const showcase = pickShowcaseDuel(players)
+export function HomeDuel({ players, pair }: HomeDuelProps) {
+  const [left, right] = pair ?? []
+  const showcase =
+    left && right ? { left, right, duel: computeDuel(left, right) } : pickShowcaseDuel(players)
   if (!showcase) return null
 
   return (
+    // A panel of the home "play" pair: the subgrid lines its text, demo and action up with the league's.
     <section
-      className="grid items-center gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,1fr)_24rem]"
+      className="row-span-3 grid grid-rows-subgrid gap-5 text-center"
       aria-labelledby="home-duel-heading"
     >
-      <div className="flex max-w-md flex-col gap-5">
-        <div className="flex flex-col gap-2">
-          <h2 id="home-duel-heading" className="text-xl font-semibold">
-            {m.duel_title()}
-          </h2>
-          <p className="text-pretty text-muted-foreground">{m.home_duel_lead()}</p>
-        </div>
-        <RivalSearch />
+      <div className="flex flex-col gap-1">
+        <h2 id="home-duel-heading" className="text-xl font-semibold">
+          {m.duel_title()}
+        </h2>
+        <p className="text-sm text-balance text-muted-foreground">{m.home_duel_lead()}</p>
       </div>
       <SampleDuel {...showcase} />
-    </section>
-  )
-}
-
-/** One pick opens the duel page with close rivals; someone not on the list gets their card first. */
-function RivalSearch() {
-  const navigate = useNavigate()
-  const addPlayer = useAddPlayer()
-  const [player, setPlayer] = useState<ListPlayer | null>(null)
-  const buttonRef = useRef<HTMLButtonElement>(null)
-
-  const pick = (next: ListPlayer | null) => {
-    setPlayer(next)
-    if (next) requestAnimationFrame(() => buttonRef.current?.focus())
-  }
-
-  const create = (username: string) => {
-    addPlayer.mutate(username, {
-      onSuccess: (created) => {
-        trackEvent({ name: "card_requested", login: created.login })
-        pick(toListPlayer(created))
-      },
-      onError: (error) => toast.error(errorText(error))
-    })
-  }
-
-  const submit = () => {
-    if (!player) {
-      document.getElementById(INPUT_ID)?.focus()
-      return
-    }
-    void navigate({
-      to: "/{-$lang}/vs",
-      params: { lang: getLangParam() },
-      search: { left: player.login }
-    })
-  }
-
-  return (
-    <div className="flex flex-col gap-2 sm:flex-row">
-      <label htmlFor={INPUT_ID} className="sr-only">
-        {m.home_duel_you_label()}
-      </label>
-      <div className="min-w-0 sm:flex-1">
-        <PlayerCombobox
-          id={INPUT_ID}
-          value={player}
-          onChange={pick}
-          onCreate={create}
-          isCreating={addPlayer.isPending}
-          placeholder={m.home_duel_you()}
-          showTrigger={false}
-          contentClassName="min-w-72 data-[chips=true]:min-w-72"
-          inputClassName="h-10 w-full"
-        />
-      </div>
-      <Button
-        ref={buttonRef}
-        type="button"
-        size="lg"
-        onClick={submit}
-        disabled={addPlayer.isPending}
+      <Link
+        to="/{-$lang}/vs"
+        params={{ lang: getLangParam() }}
+        className={buttonVariants({ size: "lg", className: "justify-self-center" })}
       >
         <Swords aria-hidden />
         {m.home_duel_find_rival()}
-      </Button>
-      <p className="sr-only" aria-live="polite">
-        {addPlayer.isPending ? m.add_preparing() : null}
-      </p>
-    </div>
+      </Link>
+    </section>
   )
 }
 
 type SampleDuelProps = { left: ListPlayer; right: ListPlayer; duel: Duel }
 
 /**
- * Rounds come in one by one on a loop (see `.home-duel-round`); the base styles are the last frame, so
- * reduced motion shows the result. The whole box opens this duel.
+ * Rounds come in one by one on a loop driven by one clock on the box (see `.home-duel-clock`), so
+ * every part fades out together before the next loop. Reduced motion shows the result. The whole box
+ * opens this duel.
  */
 function SampleDuel({ left, right, duel }: SampleDuelProps) {
   return (
@@ -138,7 +70,7 @@ function SampleDuel({ left, right, duel }: SampleDuelProps) {
       to="/{-$lang}/vs/$left/$right"
       params={{ lang: getLangParam(), left: left.login, right: right.login }}
       aria-label={m.home_duel_sample_label({ left: left.name, right: right.name })}
-      className="surface mx-auto flex w-full max-w-sm flex-col gap-4 p-4 transition-colors outline-none hover:border-foreground/20 focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      className="home-duel-clock surface flex h-full w-full flex-col justify-center gap-4 p-5 text-start transition-colors outline-none hover:border-foreground/20 focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
       <div
         aria-hidden
@@ -182,17 +114,20 @@ function Side({ player, side, wins }: { player: ListPlayer; side: DuelSide; wins
         side === "right" && "flex-row-reverse text-right"
       )}
     >
-      <img
-        src={avatarSrc(player.avatarUrl, 36)}
-        alt=""
-        width={36}
-        height={36}
-        loading="lazy"
-        className={cn(
-          "size-9 shrink-0 rounded-full bg-muted",
-          wins && "home-duel-winner ring-2 ring-foreground ring-offset-2 ring-offset-card"
-        )}
-      />
+      <span className="relative shrink-0">
+        <img
+          src={avatarSrc(player.avatarUrl, 36)}
+          alt=""
+          width={36}
+          height={36}
+          loading="lazy"
+          className="size-9 rounded-full bg-muted"
+        />
+        {/* Only the ring comes and goes; the avatar itself stays for the whole loop. */}
+        {wins ? (
+          <span className="home-duel-winner absolute inset-0 rounded-full ring-2 ring-foreground ring-offset-2 ring-offset-card" />
+        ) : null}
+      </span>
       <span className="flex min-w-0 flex-col gap-1">
         <span className="truncate text-sm font-medium">{player.name}</span>
         <span className={cn("flex", side === "right" && "justify-end")}>
