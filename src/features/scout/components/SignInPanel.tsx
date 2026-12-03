@@ -29,6 +29,7 @@ import { PlayerCard } from "@/features/scout/components/PlayerCard"
 import { CARD_OCCASIONS } from "@/features/scout/constants/card-occasion.constants"
 import { errorText } from "@/features/scout/helpers/error-text"
 import { number } from "@/features/scout/helpers/player-text"
+import { prefersReducedMotion } from "@/features/scout/helpers/prefers-reduced-motion"
 import { useSpecialCardsSample } from "@/features/scout/hooks/use-special-cards-sample"
 import { useVerifiedProof } from "@/features/scout/hooks/use-verified-proof"
 import type { CardOccasion } from "@/features/scout/types/card-preview.types"
@@ -59,7 +60,7 @@ function useCardCycle() {
   const [index, setIndex] = useState(0)
   useEffect(() => {
     // People who asked for less motion get the verified card standing still.
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
+    if (prefersReducedMotion()) return
     const timer = window.setInterval(
       () => setIndex((current) => (current + 1) % cycle.length),
       CYCLE_MS

@@ -225,7 +225,10 @@ export function DuelPicker() {
           <span aria-hidden className="flex justify-center max-lg:hidden">
             <Swords
               strokeWidth={1.75}
-              className={cn("size-8 text-foreground", isOpening && "animate-pulse")}
+              className={cn(
+                "size-8 text-foreground",
+                isOpening && "animate-pulse motion-reduce:animate-none"
+              )}
             />
           </span>
           {renderSearch("right")}
