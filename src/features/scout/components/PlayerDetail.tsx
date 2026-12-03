@@ -27,7 +27,6 @@ import { ShareTextSection } from "@/features/scout/components/ShareTextSection"
 import { SimilarPlayers } from "@/features/scout/components/SimilarPlayers"
 import { SocialLinks } from "@/features/scout/components/SocialLinks"
 import { StatRadar } from "@/features/scout/components/StatRadar"
-import { StrongStatNote } from "@/features/scout/components/StrongStatNote"
 import { TopRepos } from "@/features/scout/components/TopRepos"
 import { YearSummary } from "@/features/scout/components/YearSummary"
 import { BIRTHDAY_OVR } from "@/features/scout/helpers/birthday"
@@ -37,6 +36,7 @@ import { rarityLabel } from "@/features/scout/helpers/player-text"
 import { isProgrammersDay } from "@/features/scout/helpers/programmers-day"
 import { computeRarity } from "@/features/scout/helpers/score-player"
 import { isHalloween, isNewYear, isRepublicDay } from "@/features/scout/helpers/special-days"
+import { strongStat } from "@/features/scout/helpers/strong-stat"
 import { useCardDownload } from "@/features/scout/hooks/use-card-download"
 import { useCardReveal } from "@/features/scout/hooks/use-card-reveal"
 import { useEasedCount } from "@/features/scout/hooks/use-eased-count"
@@ -144,9 +144,8 @@ export function PlayerDetail({ username }: PlayerDetailProps) {
               </div>
             </div>
           </div>
-          {/* Both use the real score: a birthday card shows 100, and during the reveal they would give it away. */}
-          {showScoreNotes ? <StrongStatNote stats={player.stats} rarity={player.rarity} /> : null}
           <PlayerRank ranking={player.ranking} position={player.position} />
+          {/* Uses the real score: a birthday card shows 100, and during the reveal it would give it away. */}
           {showScoreNotes ? <NextRarityProgress ovr={player.ovr} /> : null}
           {isGithubStar(player.login) ? <GithubStarBadge login={player.login} /> : null}
           <CardActions
@@ -194,7 +193,11 @@ export function PlayerDetail({ username }: PlayerDetailProps) {
                 <TopRepos repos={player.topRepos} />
               </div>
               <div className="surface flex flex-col gap-4 p-4 lg:flex-row lg:items-start lg:justify-between lg:gap-8">
-                <ScoutNote archetype={player.archetype} stats={player.stats} />
+                <ScoutNote
+                  archetype={player.archetype}
+                  stats={player.stats}
+                  strong={showScoreNotes ? strongStat(player.stats, player.rarity) : null}
+                />
                 <YearSummary year={player.year} />
               </div>
               <PositionBreakdown position={player.position} breakdown={player.positionBreakdown} />
