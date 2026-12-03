@@ -18,9 +18,9 @@ describe("PlayerLanguages", () => {
   })
 
   it("shows the initial when a language has no icon file", () => {
-    render(<PlayerLanguages player={{ languages: ["COBOL"] }} />)
-    const icon = screen.getByRole("img", { name: "COBOL" })
-    expect(icon.textContent).toBe("C")
+    render(<PlayerLanguages player={{ languages: ["UnknownLang"] }} />)
+    const icon = screen.getByRole("img", { name: "UnknownLang" })
+    expect(icon.textContent).toBe("U")
   })
 
   it("maps every LANGUAGE_ICONS entry to an existing svg file", () => {
