@@ -89,20 +89,28 @@ describe("RecapShareButton", () => {
     expect(outer).not.toHaveBeenCalled()
   })
 
-  it("doesn't open LinkedIn or count a share when the text can't be copied", async () => {
+  it("opens LinkedIn's composer with the longer text and link filled in", async () => {
     vi.stubGlobal("matchMedia", () => ({ matches: false }))
-    vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("denied"))
-    const tab = { opener: {}, close: vi.fn(), location: { href: "" } }
-    const open = vi.spyOn(window, "open").mockReturnValue(tab as unknown as Window)
+    const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue()
+    const open = vi.spyOn(window, "open").mockReturnValue(null)
     const user = userEvent.setup()
     render(<RecapShareButton input={INPUT} variant="page" />)
 
     await user.click(screen.getByRole("button", { name: "Share" }))
     await user.click(screen.getByRole("button", { name: "Share on LinkedIn" }))
-    await waitFor(() => expect(tab.close).toHaveBeenCalledOnce())
-    expect(tab.location.href).toBe("")
     expect(open).toHaveBeenCalledOnce()
-    expect(trackEvent).not.toHaveBeenCalled()
+    const [url, target, features] = open.mock.calls[0] ?? []
+    const shareUrl = new URL(String(url))
+    expect(shareUrl.origin + shareUrl.pathname).toBe("https://www.linkedin.com/feed/")
+    expect(shareUrl.searchParams.get("shareActive")).toBe("true")
+    expect(shareUrl.searchParams.get("text")).toContain("/u/octocat/recap")
+    expect([target, features]).toEqual(["_blank", "noopener,noreferrer"])
+    expect(writeText).not.toHaveBeenCalled()
+    expect(trackEvent).toHaveBeenCalledWith({
+      name: "card_shared",
+      login: "octocat",
+      target: "linkedin"
+    })
   })
 
   it("does nothing more when the phone's share sheet is closed", async () => {

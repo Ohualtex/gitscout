@@ -9,8 +9,7 @@ import { trackEvent } from "@/lib/analytics"
 import { Button } from "@/components/ui/button"
 import { Linkedin } from "@/components/ui/svgs/linkedin"
 import { XDark } from "@/components/ui/svgs/xDark"
-import { SHARE_TARGETS } from "@/features/scout/constants/share.constants"
-import { seasonRecapUrl, seasonShareText } from "@/features/scout/helpers/season-share-text"
+import { seasonShareText } from "@/features/scout/helpers/season-share-text"
 import type { SeasonShareInput } from "@/features/scout/helpers/season-share-text"
 import * as m from "@/paraglide/messages.js"
 import { getLocale } from "@/paraglide/runtime.js"
@@ -24,12 +23,9 @@ type RecapShareButtonProps = {
   className?: string
 }
 
-const linkedInTarget = SHARE_TARGETS.find((target) => target.id === "linkedin")
-
 /**
  * One "Share" button for the recap. Phones get their own share sheet with the ready-made text and link;
- * elsewhere a small list offers X, LinkedIn (the longer text is copied, since LinkedIn takes only a link)
- * and copying the text.
+ * elsewhere a small list offers X, LinkedIn (with the longer text) and copying the text.
  */
 export function RecapShareButton({
   input,
@@ -105,20 +101,16 @@ export function RecapShareButton({
     close(true)
   }
 
-  const onLinkedIn = async () => {
+  const onLinkedIn = () => {
     close(true)
-    // LinkedIn's share page takes only a link, so the post's text goes to the clipboard to paste there.
-    // The tab opens within the tap (later, browsers block it) and closes again if the copy fails.
-    const tab = window.open("", "_blank")
-    if (tab) tab.opener = null
-    const copied = await copy(seasonShareText(input, "linkedin", locale), m.share_linkedin_copied())
-    if (!copied || !linkedInTarget) {
-      tab?.close()
-      return
-    }
-    const url = linkedInTarget.buildUrl(seasonRecapUrl(login, input.season.year, locale))
-    if (tab) tab.location.href = url
-    else window.open(url, "_blank", "noopener,noreferrer")
+    // The composer link fills in the post's text, link included. The older share-offsite link takes only
+    // a URL and now leaves an empty page.
+    const text = seasonShareText(input, "linkedin", locale)
+    window.open(
+      `https://www.linkedin.com/feed/?${new URLSearchParams({ shareActive: "true", text }).toString()}`,
+      "_blank",
+      "noopener,noreferrer"
+    )
     trackEvent({ name: "card_shared", login, target: "linkedin" })
   }
 
@@ -187,7 +179,7 @@ export function RecapShareButton({
             <XDark aria-hidden className="size-4" />
             {m.share_on_x()}
           </button>
-          <button type="button" className={item} onClick={() => void onLinkedIn()}>
+          <button type="button" className={item} onClick={onLinkedIn}>
             <Linkedin aria-hidden className="size-4" />
             {m.share_on_linkedin()}
           </button>
