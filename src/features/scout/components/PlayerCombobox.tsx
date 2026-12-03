@@ -33,6 +33,8 @@ type PlayerComboboxProps = {
   inputClassName?: string
   /** Liste kutudan genişse hangi kenara hizalansın; sağdaki seçicide `end`, liste ekrandan taşmasın. */
   align?: "start" | "end"
+  /** Hides the dropdown arrow where the box should read as a search, not a select. */
+  showTrigger?: boolean
   /** What to say when nobody matches; the duel's "no developer by this name" when missing. */
   noMatch?: ReactNode
 }
@@ -49,6 +51,7 @@ export function PlayerCombobox({
   contentClassName,
   inputClassName,
   align = "start",
+  showTrigger = true,
   noMatch
 }: PlayerComboboxProps) {
   const [query, setQuery] = useState("")
@@ -136,6 +139,7 @@ export function PlayerCombobox({
           id={id}
           placeholder={placeholder}
           showClear
+          showTrigger={showTrigger}
           className={inputClassName}
           onKeyDown={onInputKeyDown}
         />
