@@ -1,7 +1,11 @@
+import { existsSync } from "node:fs"
+import { resolve } from "node:path"
+
 import { render, screen } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
 
 import { PlayerLanguages } from "@/features/scout/components/PlayerLanguages"
+import { LANGUAGE_ICONS } from "@/features/scout/constants/language-icons.constants"
 
 const player = { languages: ["Elixir", "Ruby"] }
 const iconSrc = () => screen.getByRole("img").querySelector("img")?.getAttribute("src")
@@ -9,9 +13,21 @@ const iconSrc = () => screen.getByRole("img").querySelector("img")?.getAttribute
 describe("PlayerLanguages", () => {
   it("shows the biggest language and names them all", () => {
     render(<PlayerLanguages player={player} />)
-    const icon = screen.getByRole("img", { name: "Elixir, Ruby" })
-    // Elixir has no icon file, so its initial stands in.
-    expect(icon.textContent).toBe("E")
+    expect(screen.getByRole("img", { name: "Elixir, Ruby" })).toBeDefined()
+    expect(iconSrc()).toBe("/icons/languages/elixir.svg")
+  })
+
+  it("shows the initial when a language has no icon file", () => {
+    render(<PlayerLanguages player={{ languages: ["COBOL"] }} />)
+    const icon = screen.getByRole("img", { name: "COBOL" })
+    expect(icon.textContent).toBe("C")
+  })
+
+  it("maps every LANGUAGE_ICONS entry to an existing svg file", () => {
+    const dir = resolve(process.cwd(), "public/icons/languages")
+    for (const icon of new Set(Object.values(LANGUAGE_ICONS))) {
+      expect(existsSync(resolve(dir, `${icon}.svg`))).toBe(true)
+    }
   })
 
   it("shows the filtered language when the player has it", () => {
