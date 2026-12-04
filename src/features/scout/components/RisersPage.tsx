@@ -41,8 +41,16 @@ export function RisersPage() {
   const locale = getLocale()
   const items = data.weeks.map((option) => ({ value: option.id, label: weekLabel(option, locale) }))
   const [newest] = data.weeks
-  // With more than one week the picker names the shown week, so the line below leaves its dates out.
-  const showPicker = items.length > 1 && data.week !== null
+  // The picker names the shown week, even when there is only one, so the line below leaves its dates out.
+  const showPicker = items.length > 0 && data.week !== null
+  // The week the next snapshot closes, shown first but not selectable until it is in.
+  const upcoming =
+    newest && data.nextAt
+      ? m.risers_week_upcoming({
+          from: snapshotDate(newest.takenAt, locale),
+          to: snapshotDate(data.nextAt, locale)
+        })
+      : null
 
   return (
     <main
@@ -52,17 +60,22 @@ export function RisersPage() {
     >
       <PageHeader title={m.risers_title()} className="max-w-3xl">
         <p className="max-w-prose font-mono text-pretty text-muted-foreground">{m.risers_lead()}</p>
-        <p className="text-sm text-muted-foreground">
-          {!showPicker && data.previousAt && data.takenAt
-            ? `${m.risers_period({
+        {/* The shown week on its own line, then the schedule balanced so it doesn't leave one word behind. */}
+        <div className="flex flex-col gap-0.5 text-sm text-muted-foreground">
+          {!showPicker && data.previousAt && data.takenAt ? (
+            <p>
+              {m.risers_period({
                 from: snapshotDate(data.previousAt, locale),
                 to: snapshotDate(data.takenAt, locale)
-              })} · `
-            : null}
-          {data.nextAt
-            ? m.risers_schedule({ date: snapshotDate(data.nextAt, locale, true) })
-            : null}
-        </p>
+              })}
+            </p>
+          ) : null}
+          {data.nextAt ? (
+            <p className="text-balance">
+              {m.risers_schedule({ date: snapshotDate(data.nextAt, locale, true) })}
+            </p>
+          ) : null}
+        </div>
         {showPicker ? (
           <Select
             items={items}
@@ -79,7 +92,13 @@ export function RisersPage() {
             <SelectTrigger aria-label={m.risers_week_label()} className="min-w-56">
               <SelectValue />
             </SelectTrigger>
-            <SelectContent>
+            {/* Opens below the trigger like a menu, instead of laying the chosen week over it. */}
+            <SelectContent alignItemWithTrigger={false} align="start">
+              {upcoming ? (
+                <SelectItem value="upcoming" disabled>
+                  {upcoming}
+                </SelectItem>
+              ) : null}
               {items.map((item) => (
                 <SelectItem key={item.value} value={item.value}>
                   {item.label}
