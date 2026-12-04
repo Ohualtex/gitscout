@@ -1,0 +1,81 @@
+import { screen } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+import { afterEach, describe, expect, it, vi } from "vitest"
+
+import { TooltipProvider } from "@/components/ui/tooltip"
+import { CardActions } from "@/features/scout/components/CardActions"
+import type { PlayerDetail } from "@/features/scout/types/player.types"
+import { renderWithProviders } from "@/test/render"
+
+const SAMPLE_PLAYER = {
+  login: "octocat",
+  name: "The Octocat",
+  ovr: 85,
+  rarity: "gold"
+} as unknown as PlayerDetail
+
+const originalMatchMedia = window.matchMedia
+
+function mockReducedMotion(matches: boolean) {
+  window.matchMedia = vi.fn().mockReturnValue({ matches })
+}
+
+function renderActions(readmeBadgeId = "readme-badge") {
+  return renderWithProviders(
+    <TooltipProvider>
+      <CardActions
+        player={SAMPLE_PLAYER}
+        onDownload={vi.fn().mockResolvedValue(undefined)}
+        isDownloading={false}
+        readmeBadgeId={readmeBadgeId}
+      />
+      <div id={readmeBadgeId} />
+    </TooltipProvider>,
+    {
+      route: { path: "/{-$lang}/u/$username" },
+      initialPath: "/u/octocat"
+    }
+  )
+}
+
+describe("CardActions", () => {
+  afterEach(() => {
+    window.matchMedia = originalMatchMedia
+  })
+
+  it("scrolls smoothly to the README badge section when reduced motion is off", async () => {
+    const user = userEvent.setup()
+    mockReducedMotion(false)
+    renderActions("readme-normal")
+
+    const shareButton = await screen.findByRole("button", { name: "Share" })
+    const target = document.getElementById("readme-normal")
+    if (!target) throw new Error("Expected readme-normal element")
+    target.scrollIntoView = vi.fn()
+
+    await user.click(shareButton)
+    await user.click(await screen.findByRole("menuitem", { name: "README badge" }))
+    expect(target.scrollIntoView).toHaveBeenCalledWith({
+      behavior: "smooth",
+      block: "start"
+    })
+  })
+
+  it("jumps immediately to the README badge section when reduced motion is preferred", async () => {
+    const user = userEvent.setup()
+    mockReducedMotion(true)
+    renderActions("readme-reduced")
+
+    const shareButton = await screen.findByRole("button", { name: "Share" })
+    const target = document.getElementById("readme-reduced")
+    if (!target) throw new Error("Expected readme-reduced element")
+    target.scrollIntoView = vi.fn()
+
+    await user.click(shareButton)
+    await user.click(await screen.findByRole("menuitem", { name: "README badge" }))
+    expect(target.scrollIntoView).toHaveBeenCalledWith({
+      behavior: "auto",
+      block: "start"
+    })
+  })
+})

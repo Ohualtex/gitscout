@@ -37,11 +37,17 @@ export function CountryFilterMenu({ facets }: CountryFilterMenuProps) {
   const countries = sortCountryCounts(facets.countries)
   const unknown = facets.unknownCountry
   const selected = filters.country
+  const selectedLabel =
+    selected === UNKNOWN_COUNTRY
+      ? m.country_unknown()
+      : selected
+        ? countryName(selected)
+        : undefined
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        aria-label={m.filter_country()}
+        aria-label={selectedLabel ? `${m.filter_country()}: ${selectedLabel}` : m.filter_country()}
         // The button's icon padding keys on a direct svg; the flag is an img, so it gets the same padding.
         className={buttonVariants({
           variant: "outline",
