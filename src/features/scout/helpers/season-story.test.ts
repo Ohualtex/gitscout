@@ -5,7 +5,6 @@ import {
   calendarBands,
   dailyCell,
   dailyLevels,
-  readsAsAchievement,
   seasonRepos,
   seasonStorySlideMs,
   seasonStorySlides,
@@ -84,8 +83,13 @@ const report = (overrides: Partial<SeasonReport> = {}): SeasonReport =>
     fieldRank: { position: "Frontend", rank: 7, total: 210, country: "TR" },
     rival: { ...CARD, login: "rival", name: "Rival" },
     rivalLocal: true,
-    languageRank: { language: "TypeScript", rank: 12, total: 480 },
+    languageRank: { language: "TypeScript", rank: 12, total: 480, country: null },
     repos: ["gitscout", "virastack/start"],
+    languages: [
+      { name: "TypeScript", share: 0.61 },
+      { name: "JavaScript", share: 0.32 },
+      { name: "HTML", share: 0.03 }
+    ],
     ...overrides
   }) as SeasonReport
 
@@ -105,7 +109,7 @@ describe("seasonStorySlides", () => {
     ])
   })
 
-  it("picks the busiest month and weekday, and the main languages above the noise", () => {
+  it("picks the busiest month and weekday, and every language of the code", () => {
     const slides = seasonStorySlides(report())
     expect(slides.find((slide) => slide.kind === "month")).toMatchObject({ best: 10 })
     expect(slides.find((slide) => slide.kind === "weekday")).toMatchObject({ best: 3 })
@@ -113,25 +117,29 @@ describe("seasonStorySlides", () => {
       kind: "languages",
       languages: [
         { name: "TypeScript", share: 0.61 },
-        { name: "JavaScript", share: 0.32 }
+        { name: "JavaScript", share: 0.32 },
+        { name: "HTML", share: 0.03 }
       ]
     })
   })
 
-  it("adds the language place as a second line only when it reads as an achievement", () => {
+  it("adds the language place as a second line whenever there is one", () => {
     const language = (languageRank: SeasonReport["languageRank"]) => {
       const place = seasonStorySlides(report({ languageRank })).find(
         (slide) => slide.kind === "place"
       )
       return place?.kind === "place" ? place.language : undefined
     }
-    expect(language({ language: "TypeScript", rank: 9, total: 120 })).toEqual({
+    expect(language({ language: "TypeScript", rank: 9, total: 120, country: "TR" })).toEqual({
       name: "TypeScript",
-      rank: 9
+      rank: 9,
+      country: "TR"
     })
-    expect(language({ language: "TypeScript", rank: 90, total: 120 })).toBeNull()
-    expect(language({ language: "TypeScript", rank: 150, total: 1000 })).not.toBeNull()
-    expect(language({ language: "TypeScript", rank: 400, total: 1000 })).toBeNull()
+    expect(language({ language: "TypeScript", rank: 400, total: 1000, country: null })).toEqual({
+      name: "TypeScript",
+      rank: 400,
+      country: null
+    })
     expect(language(null)).toBeNull()
   })
 
@@ -159,16 +167,18 @@ describe("seasonStorySlides", () => {
     })
   })
 
-  it("shows the place in the player's field, and leaves out one that isn't worth showing", () => {
+  it("shows the place in the player's field, however low", () => {
     const place = seasonStorySlides(report()).find((slide) => slide.kind === "place")
     expect(place).toMatchObject({ position: "Frontend", rank: 7, total: 210, country: "TR" })
     const low = report({
       fieldRank: { position: "Frontend", rank: 800, total: 1000, country: null }
     })
-    expect(seasonStorySlides(low).map((slide) => slide.kind)).not.toContain("place")
+    expect(seasonStorySlides(low).find((slide) => slide.kind === "place")).toMatchObject({
+      rank: 800
+    })
   })
 
-  it("keeps a quiet year short and positive", () => {
+  it("shows a quiet year's screens too, leaving out only what has no data", () => {
     const quiet = report({
       season: {
         ...SEASON,
@@ -184,12 +194,35 @@ describe("seasonStorySlides", () => {
       rival: null,
       languageRank: null,
       repos: [],
-      player: { ...CARD, positionBreakdown: { languages: [] } } as unknown as SeasonReport["player"]
+      languages: []
     })
-    const slides = seasonStorySlides(quiet)
-    expect(slides.map((slide) => slide.kind)).toEqual(["open", "finale"])
-    // The summary then has nothing to list but still shows the card.
-    expect(slides.at(-1)).toEqual({ kind: "finale", facts: [] })
+    expect(seasonStorySlides(quiet).map((slide) => slide.kind)).toEqual([
+      "open",
+      "volume",
+      "month",
+      "weekday",
+      "rhythm",
+      "place",
+      "finale"
+    ])
+  })
+
+  it("leaves the year's screens out of a year without contributions", () => {
+    const empty = report({
+      season: {
+        ...SEASON,
+        contributions: 0,
+        activeDays: 0,
+        longestStreak: 0,
+        bestMonth: null,
+        weekdays: [0, 0, 0, 0, 0, 0, 0]
+      },
+      career: [{ year: 2026, total: 0 }],
+      rival: null,
+      languageRank: null,
+      languages: []
+    })
+    expect(seasonStorySlides(empty).map((slide) => slide.kind)).toEqual(["open", "place", "finale"])
   })
 })
 
@@ -250,130 +283,49 @@ describe("summary", () => {
   })
 })
 
-describe("place and weekday thresholds", () => {
-  it("shows a place within the top quarter, or within the top ten of a small pool", () => {
-    expect(readsAsAchievement({ rank: 250, total: 1000 })).toBe(true)
-    expect(readsAsAchievement({ rank: 251, total: 1000 })).toBe(false)
-    expect(readsAsAchievement({ rank: 9, total: 20 })).toBe(true)
-    expect(readsAsAchievement({ rank: 11, total: 30 })).toBe(false)
-  })
-
-  it("leaves out a weekday that doesn't stand out from the rest", () => {
+describe("seasonStorySlides screens", () => {
+  it("names the busiest day even when the week is nearly flat", () => {
     const flat = report({ season: { ...SEASON, weekdays: [100, 100, 100, 105, 100, 100, 100] } })
-    expect(seasonStorySlides(flat).map((slide) => slide.kind)).not.toContain("weekday")
+    expect(seasonStorySlides(flat).find((slide) => slide.kind === "weekday")).toMatchObject({
+      best: 3
+    })
   })
 
-  it("shows up to five languages from 2% of the code, and the summary lists the same ones", () => {
+  it("shows the five biggest languages, and the summary lists the same ones", () => {
     const languages = [
-      { name: "JavaScript", share: 0.3 },
-      { name: "TypeScript", share: 0.25 },
-      { name: "HTML", share: 0.2 },
-      { name: "CSS", share: 0.05 },
-      { name: "PHP", share: 0.04 },
-      { name: "Go", share: 0.03 },
-      { name: "Rust", share: 0.02 },
-      { name: "Python", share: 0.019 }
+      { name: "Crystal", share: 0.41 },
+      { name: "Ruby", share: 0.26 },
+      { name: "HTML", share: 0.12 },
+      { name: "Shell", share: 0.05 },
+      { name: "JavaScript", share: 0.04 },
+      { name: "Python", share: 0.01 }
     ]
-    const slides = seasonStorySlides(
-      report({
-        player: { ...CARD, positionBreakdown: { languages } } as unknown as SeasonReport["player"]
-      })
-    )
+    const slides = seasonStorySlides(report({ languages }))
     const screen = slides.find((slide) => slide.kind === "languages")
+    const names = ["Crystal", "Ruby", "HTML", "Shell", "JavaScript"]
     expect(
       screen?.kind === "languages" ? screen.languages.map((language) => language.name) : []
-    ).toEqual(["JavaScript", "TypeScript", "CSS", "PHP", "Go"])
+    ).toEqual(names)
     const finale = slides.at(-1)
     expect(
       finale?.kind === "finale" ? finale.facts.find((fact) => fact.kind === "languages") : undefined
-    ).toEqual({ kind: "languages", names: ["JavaScript", "TypeScript", "CSS", "PHP", "Go"] })
+    ).toEqual({ kind: "languages", names })
   })
 
-  it("keeps a language at exactly 2% and drops one just under it", () => {
+  it("folds style sheet languages into one CSS line before taking the top five", () => {
     const languages = [
-      { name: "TypeScript", share: 0.9 },
-      { name: "Go", share: 0.02 },
-      { name: "Rust", share: 0.0199 }
+      { name: "Go", share: 0.6 },
+      { name: "PHP", share: 0.05 },
+      { name: "CSS", share: 0.03 },
+      { name: "SCSS", share: 0.03 },
+      { name: "Less", share: 0.01 }
     ]
-    const screen = seasonStorySlides(
-      report({
-        player: { ...CARD, positionBreakdown: { languages } } as unknown as SeasonReport["player"]
-      })
-    ).find((slide) => slide.kind === "languages")
-    expect(
-      screen?.kind === "languages" ? screen.languages.map((language) => language.name) : []
-    ).toEqual(["TypeScript", "Go"])
-  })
-
-  describe("on a Frontend card", () => {
-    const shown = (languages: { name: string; share: number }[], position = "Frontend") => {
-      const card = { ...CARD, position, positionBreakdown: { languages } }
-      const slides = seasonStorySlides(
-        report({
-          card: card as unknown as SeasonReport["card"],
-          player: card as unknown as SeasonReport["player"]
-        })
-      )
-      const screen = slides.find((slide) => slide.kind === "languages")
-      return screen?.kind === "languages" ? screen.languages : []
-    }
-
-    it("leaves out a language at 5% or less", () => {
-      expect(
-        shown([
-          { name: "JavaScript", share: 0.6 },
-          { name: "PHP", share: 0.05 }
-        ]).map((language) => language.name)
-      ).toEqual(["JavaScript"])
-    })
-
-    it("keeps a language with a real share", () => {
-      expect(
-        shown([
-          { name: "JavaScript", share: 0.6 },
-          { name: "PHP", share: 0.18 }
-        ]).map((language) => language.name)
-      ).toEqual(["JavaScript", "PHP"])
-    })
-
-    it("folds style sheet languages into one CSS line before the cut", () => {
-      const languages = shown([
-        { name: "TypeScript", share: 0.7 },
-        { name: "CSS", share: 0.03 },
-        { name: "SCSS", share: 0.03 }
-      ])
-      expect(languages.map((language) => language.name)).toEqual(["TypeScript", "CSS"])
-      expect(languages[1]?.share).toBeCloseTo(0.06)
-    })
-
-    it("leaves other positions as they were: 2% and no folding", () => {
-      expect(
-        shown(
-          [
-            { name: "Go", share: 0.6 },
-            { name: "PHP", share: 0.05 },
-            { name: "CSS", share: 0.03 },
-            { name: "SCSS", share: 0.03 }
-          ],
-          "Backend"
-        )
-      ).toEqual([
-        { name: "Go", share: 0.6 },
-        { name: "PHP", share: 0.05 },
-        { name: "CSS", share: 0.03 }
-      ])
-    })
-  })
-
-  it("lists only languages the site ranks, leaving file types out", () => {
-    const languages = seasonStorySlides(report()).find((slide) => slide.kind === "languages")
-    expect(languages).toEqual({
-      kind: "languages",
-      languages: [
-        { name: "TypeScript", share: 0.61 },
-        { name: "JavaScript", share: 0.32 }
-      ]
-    })
+    const screen = seasonStorySlides(report({ languages })).find(
+      (slide) => slide.kind === "languages"
+    )
+    const shown = screen?.kind === "languages" ? screen.languages : []
+    expect(shown.map((language) => language.name)).toEqual(["Go", "CSS", "PHP"])
+    expect(shown[1]?.share).toBeCloseTo(0.07)
   })
 })
 

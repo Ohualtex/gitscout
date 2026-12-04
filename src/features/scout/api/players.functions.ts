@@ -22,6 +22,7 @@ import {
   seasonRival
 } from "@/features/scout/helpers/season-highlight"
 import type { SeasonRival } from "@/features/scout/helpers/season-highlight"
+import { seasonLanguages } from "@/features/scout/helpers/season-languages"
 import { seasonRepos } from "@/features/scout/helpers/season-story"
 import { similarPlayers, similarPlayersFrom } from "@/features/scout/helpers/similar-players"
 import { usernameSchema } from "@/features/scout/schemas/player.schema"
@@ -146,6 +147,7 @@ export const loadSeasonReport = createServerOnlyFn(
     const season = source ? computeSeason(source, year) : null
     if (!source || !season) throw notFound()
     const all = list.players
+    const fieldRank = seasonFieldRank(self ?? toListPlayer(player), all)
     return {
       player,
       card: frozen?.card ?? toListPlayer(player),
@@ -154,12 +156,17 @@ export const loadSeasonReport = createServerOnlyFn(
       generatedAt: now.toISOString(),
       career: source.yearly.filter((entry) => entry.year <= year).sort((a, b) => a.year - b.year),
       standing: seasonStanding(self ?? player, all),
-      fieldRank: seasonFieldRank(self ?? toListPlayer(player), all),
+      fieldRank,
       ...rivalOf(seasonRival(self ?? toListPlayer(player), all, data.locale)),
       // From the same cached list as the rest: no extra query.
-      languageRank: seasonLanguageRank(self ?? toListPlayer(player), all),
+      languageRank: seasonLanguageRank(self ?? toListPlayer(player), all, fieldRank.country),
       // A frozen season keeps the repos it was frozen with; the live window would drift into the next year.
-      repos: seasonRepos((frozen ? frozen.repoCommits : facts?.repoCommits) ?? [], player.login)
+      repos: seasonRepos((frozen ? frozen.repoCommits : facts?.repoCommits) ?? [], player.login),
+      // The year's own languages; a season frozen before they were kept shows the card's all-time ones.
+      languages: frozen
+        ? (frozen.languages ??
+          player.positionBreakdown.languages.map(({ name, share }) => ({ name, share })))
+        : seasonLanguages(facts?.yearRepos ?? [])
     }
   }
 )
