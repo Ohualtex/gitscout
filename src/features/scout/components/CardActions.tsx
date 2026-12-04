@@ -1,15 +1,5 @@
 import { Link } from "@tanstack/react-router"
-import {
-  Download,
-  FileText,
-  ImageIcon,
-  Link2,
-  Share2,
-  Smartphone,
-  Snowflake,
-  Swords,
-  Trophy
-} from "lucide-react"
+import { Download, FileText, Link2, Share2, Snowflake, Swords, Trophy } from "lucide-react"
 import { cn } from "cn"
 import { toast } from "sonner"
 
@@ -28,12 +18,13 @@ import {
   DropdownMenuTrigger
 } from "@/components/ui/dropdown-menu"
 import { Linkedin } from "@/components/ui/svgs/linkedin"
+import { Whatsapp } from "@/components/ui/svgs/whatsapp"
 import { X } from "@/components/ui/svgs/x"
 import { XDark } from "@/components/ui/svgs/xDark"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { linkedInShareUrl } from "@/features/scout/helpers/linkedin-share-url"
 import { shareText } from "@/features/scout/helpers/share-text"
-import { useCanShareNatively } from "@/features/scout/hooks/use-can-share-natively"
+import { whatsappShareUrl } from "@/features/scout/helpers/share-urls"
 import type { PlayerDetail } from "@/features/scout/types/player.types"
 import * as m from "@/paraglide/messages.js"
 import { getLocale } from "@/paraglide/runtime.js"
@@ -42,21 +33,16 @@ type CardActionsProps = {
   player: PlayerDetail
   onDownload: () => Promise<void>
   isDownloading: boolean
-  onCopyImage: () => Promise<"copied" | "downloaded" | "skipped">
-  isCopying: boolean
-  /** Id of the ready-made share texts section further down the page. */
-  shareTextsId: string
+  /** Id of the README badge section further down the page. */
+  readmeBadgeId: string
 }
 
 export function CardActions({
   player,
   onDownload,
   isDownloading,
-  onCopyImage,
-  isCopying,
-  shareTextsId
+  readmeBadgeId
 }: CardActionsProps) {
-  const canShareNatively = useCanShareNatively()
   const track = (target: (typeof CARD_SHARE_TARGETS)[number]) =>
     trackEvent({ name: "card_shared", login: player.login, target })
 
@@ -73,7 +59,7 @@ export function CardActions({
   // Canonical card URL: no query string, in the page's language.
   const cardUrl = () => localizedUrl(`/u/${player.login}`, getLocale())
 
-  const openUrl = (target: "x" | "linkedin", url: string) => {
+  const openUrl = (target: "x" | "linkedin" | "whatsapp", url: string) => {
     track(target)
     window.open(url, "_blank", "noopener,noreferrer")
   }
@@ -85,27 +71,15 @@ export function CardActions({
   const shareOnLinkedin = () =>
     openUrl("linkedin", linkedInShareUrl(shareText(player, "linkedin", getLocale())))
 
-  const shareNatively = () => {
-    track("native")
-    navigator.share({ text: text() }).catch((error: unknown) => {
-      // Closing the share sheet rejects with AbortError; that's the user's choice, not a failure.
-      if (error instanceof DOMException && error.name === "AbortError") return
-      reportAndToast(error, m.share_failed(), "Could not open the share sheet")
-    })
-  }
+  // The text ends with the card's link, so the chat shows the card's OG image as its preview.
+  const shareOnWhatsapp = () =>
+    openUrl("whatsapp", whatsappShareUrl(shareText(player, "whatsapp", getLocale())))
 
   // An invite to the duel picker with this card already in the home corner; the friend adds theirs.
   const challenge = () => {
     track("challenge")
     const url = `${localizedUrl("/vs", getLocale())}?${new URLSearchParams({ left: player.login, challenge: "1" }).toString()}`
     const message = m.challenge_share_text({ name: player.name })
-    if (canShareNatively) {
-      navigator.share({ text: message, url }).catch((error: unknown) => {
-        if (error instanceof DOMException && error.name === "AbortError") return
-        reportAndToast(error, m.share_failed(), "Could not open the share sheet")
-      })
-      return
-    }
     navigator.clipboard
       .writeText(`${message} ${url}`)
       .then(() => toast.success(m.challenge_copied()))
@@ -124,20 +98,8 @@ export function CardActions({
       )
   }
 
-  const copyImage = () => {
-    track("image")
-    onCopyImage()
-      .then((result) => {
-        if (result === "copied") toast.success(m.card_copied())
-        if (result === "downloaded") toast.success(m.duel_image_downloaded())
-      })
-      .catch((error: unknown) =>
-        reportAndToast(error, m.duel_image_failed(), "Could not copy the card image")
-      )
-  }
-
-  const showTexts = () => {
-    document.getElementById(shareTextsId)?.scrollIntoView({ behavior: "smooth", block: "start" })
+  const showReadmeBadge = () => {
+    document.getElementById(readmeBadgeId)?.scrollIntoView({ behavior: "smooth", block: "start" })
   }
 
   return (
@@ -175,15 +137,6 @@ export function CardActions({
           <TooltipContent>{m.share()}</TooltipContent>
         </Tooltip>
         <DropdownMenuContent align="center" className="w-auto overscroll-contain whitespace-nowrap">
-          {canShareNatively ? (
-            <>
-              <DropdownMenuItem onClick={shareNatively}>
-                <Smartphone aria-hidden />
-                {m.share_native()}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-            </>
-          ) : null}
           <DropdownMenuItem onClick={challenge}>
             <Trophy aria-hidden />
             {m.challenge_friend()}
@@ -198,18 +151,18 @@ export function CardActions({
             <Linkedin aria-hidden />
             {m.share_on_linkedin()}
           </DropdownMenuItem>
+          <DropdownMenuItem onClick={shareOnWhatsapp}>
+            <Whatsapp aria-hidden />
+            {m.share_on_whatsapp()}
+          </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem onClick={copyLink}>
             <Link2 aria-hidden />
             {m.duel_copy_link()}
           </DropdownMenuItem>
-          <DropdownMenuItem onClick={copyImage} disabled={isCopying}>
-            <ImageIcon aria-hidden />
-            {isCopying ? m.duel_copying_image() : m.duel_copy_image()}
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={showTexts}>
+          <DropdownMenuItem onClick={showReadmeBadge}>
             <FileText aria-hidden />
-            {m.share_ready_texts()}
+            {m.readme_badge()}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
