@@ -1,7 +1,7 @@
 import { OG_FONT_FAMILY } from "@/lib/og-image"
 
 import { OgLink } from "@/features/scout/components/OgLink"
-import { RARITY_COLORS } from "@/features/scout/components/OgPlayerCard"
+import { RARITY_COLORS } from "@/features/scout/constants/og-rarity.constants"
 import { drawableName } from "@/features/scout/helpers/card-name"
 import type { League, LeagueMember } from "@/features/scout/types/league.types"
 import * as m from "@/paraglide/messages.js"
@@ -20,7 +20,7 @@ const DIM = "#6b6b6b"
 const DASH = "#4a4a52"
 
 /** Rows in the table; everyone after them joins the crowd. */
-export const OG_LEAGUE_ROWS = 5
+const OG_LEAGUE_ROWS = 5
 
 /** The crowd is five faces wide. Satori adds the ring to the size: 52 + 2×3 = 58 per face. */
 const CROWD_FACE = 52
