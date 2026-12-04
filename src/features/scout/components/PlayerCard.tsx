@@ -14,9 +14,11 @@ import { COUNTRY_FLAG_URLS, FLAG_CLASS } from "@/features/scout/constants/countr
 import { STAT_ORDER } from "@/features/scout/constants/scoring.constants"
 import { TEAM_THEMES } from "@/features/scout/constants/team-theme.constants"
 import { fitCardName } from "@/features/scout/helpers/card-name"
+import { creatorCardFor, creatorCardVars, isCreatorId } from "@/features/scout/helpers/creator-card"
 import { countryName, playerCountry } from "@/features/scout/helpers/player-country"
 import { rarityLabel, statShort, titleText } from "@/features/scout/helpers/player-text"
 import { BirthdayDecorations } from "@/features/scout/icons/BirthdayDecorations"
+import { CreatorDecorations } from "@/features/scout/icons/CreatorDecorations"
 import { GithubStarDecorations } from "@/features/scout/icons/GithubStarDecorations"
 import { HalloweenDecorations } from "@/features/scout/icons/HalloweenDecorations"
 import { NewYearDecorations } from "@/features/scout/icons/NewYearDecorations"
@@ -70,19 +72,23 @@ function teamStyle(team: Team): CSSProperties {
 const TURKISH_CHARS = /[çğıöşüÇĞİÖŞÜ]/
 
 export function PlayerCard({ player, ref, occasion }: PlayerCardProps) {
-  const special = occasion ? CARD_OCCASIONS[occasion] : undefined
-  const Decorations = occasion ? DECORATIONS[occasion] : undefined
+  const effectiveOccasion = occasion ?? creatorCardFor(player.login)
+  const special = effectiveOccasion ? CARD_OCCASIONS[effectiveOccasion] : undefined
+  const Decorations = effectiveOccasion ? DECORATIONS[effectiveOccasion] : undefined
   const country = playerCountry(player)
-  const team = TEAMS.find((item) => item === occasion)
+  const creator =
+    effectiveOccasion && isCreatorId(effectiveOccasion) ? effectiveOccasion : undefined
+  const team = creator ? undefined : TEAMS.find((item) => item === effectiveOccasion)
 
   return (
     <figure
       ref={ref}
       data-rarity={player.rarity}
-      data-occasion={occasion}
+      data-occasion={effectiveOccasion}
+      data-creator={creator}
       data-team={team}
       data-team-tone={team ? TEAM_THEMES[team].tone : undefined}
-      style={team ? teamStyle(team) : undefined}
+      style={creator ? creatorCardVars(creator) : team ? teamStyle(team) : undefined}
       className="scout-card relative flex h-120 w-80 shrink-0 flex-col overflow-hidden rounded-[28px] p-2 max-[351px]:[zoom:0.9]"
     >
       <figcaption className="sr-only">
@@ -112,6 +118,7 @@ export function PlayerCard({ player, ref, occasion }: PlayerCardProps) {
           className="scout-card-finish pointer-events-none absolute inset-0 rounded-[20px]"
         />
         {Decorations ? <Decorations /> : null}
+        {creator ? <CreatorDecorations creator={creator} /> : null}
         {team ? <TeamDecorations team={team} /> : null}
 
         <div className="relative flex items-start justify-between">
@@ -124,7 +131,7 @@ export function PlayerCard({ player, ref, occasion }: PlayerCardProps) {
               {player.position}
             </span>
             {/* Cumhuriyet Bayramı kartı zaten bayrak renklerinde; ayrıca bayrak gösterilmez. */}
-            {country && occasion !== "republic-day" ? (
+            {country && effectiveOccasion !== "republic-day" ? (
               // Eager: the card is also captured off screen, where a lazy flag may never load.
               <FlagImage
                 src={COUNTRY_FLAG_URLS[country]}
@@ -143,9 +150,9 @@ export function PlayerCard({ player, ref, occasion }: PlayerCardProps) {
               className="card-float-in size-16 shrink-0 drop-shadow-[0_2px_6px_rgb(0_0_0/0.35)]"
             />
           ) : special ? (
-            // The GitHub Star name is English; without this, Turkish uppercase turns it into "GİTHUB".
+            // The GitHub Star and Hall of Fame labels are English/proper nouns; prevent Turkish "İ" uppercasing.
             <span
-              lang={occasion === "github-star" ? "en" : undefined}
+              lang={effectiveOccasion === "github-star" || creator ? "en" : undefined}
               className="scout-card-chip inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold tracking-wide uppercase"
             >
               <special.icon aria-hidden className="size-3.5" />

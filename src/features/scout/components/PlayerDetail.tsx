@@ -34,8 +34,10 @@ import { StatRadar } from "@/features/scout/components/StatRadar"
 import { TopRepos } from "@/features/scout/components/TopRepos"
 import { WeeklyRiseBadge } from "@/features/scout/components/WeeklyRiseBadge"
 import { YearSummary } from "@/features/scout/components/YearSummary"
+import { CREATOR_CARD_BY_ID } from "@/features/scout/constants/creator-cards.constants"
 import type { CountryCode } from "@/features/scout/constants/player-country.constants"
 import { BIRTHDAY_OVR } from "@/features/scout/helpers/birthday"
+import { creatorCardFor } from "@/features/scout/helpers/creator-card"
 import { isGithubStar } from "@/features/scout/helpers/github-star"
 import { playerCountry } from "@/features/scout/helpers/player-country"
 import { rarityLabel } from "@/features/scout/helpers/player-text"
@@ -93,7 +95,8 @@ export function PlayerDetail({ username }: PlayerDetailProps) {
   const setup = useProfileSetupOffer(username)
   // The team picked in the setup shows on the card at once, before the save lands.
   const [setupFace, setSetupFace] = useState<CardOccasion | null>(null)
-  const shownOccasion = specialDay ?? setupFace ?? cardFace ?? undefined
+  const creatorCard = creatorCardFor(player.login)
+  const shownOccasion = creatorCard ?? specialDay ?? setupFace ?? cardFace ?? undefined
   const birthday = shownOccasion === "birthday"
   const cardPlayer = birthday
     ? { ...player, ovr: BIRTHDAY_OVR, ovrExact: BIRTHDAY_OVR, rarity: "icon" as const }
@@ -160,6 +163,9 @@ export function PlayerDetail({ username }: PlayerDetailProps) {
           {birthday ? <BirthdayConfetti /> : null}
           <div
             data-rarity={shownCard.rarity}
+            style={
+              creatorCard ? { "--frame-2": CREATOR_CARD_BY_ID[creatorCard].theme.line } : undefined
+            }
             className="relative flex w-full max-w-80 justify-center"
           >
             {/* Inside the rarity scope so the pieces pick up the card's own frame colours. */}

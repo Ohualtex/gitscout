@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import { Languages, LogIn, Menu, Snowflake, Sparkles, Star, Trophy } from "lucide-react"
+import { Crown, Languages, LogIn, Menu, Snowflake, Sparkles, Star, Trophy } from "lucide-react"
 
 import { siteConfig } from "@/config/site.config"
 
@@ -60,6 +60,10 @@ export function MobileMenu() {
         <DropdownMenuItem render={<Link to="/{-$lang}/special-cards" params={{ lang }} />}>
           <Sparkles aria-hidden />
           {m.nav_special_cards()}
+        </DropdownMenuItem>
+        <DropdownMenuItem render={<Link to="/{-$lang}/hall-of-fame" params={{ lang }} />}>
+          <Crown aria-hidden />
+          <span lang="en">{m.nav_hall_of_fame()}</span>
         </DropdownMenuItem>
         {/* Signed-in people have it among their account items below. */}
         {viewer ? null : (

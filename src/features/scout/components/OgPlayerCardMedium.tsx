@@ -2,6 +2,7 @@ import { BADGE_CARD_SIZES, BADGE_SIGNATURE } from "@/features/scout/constants/ba
 import { RARITY_COLORS } from "@/features/scout/constants/og-rarity.constants"
 import { STAT_ORDER } from "@/features/scout/constants/scoring.constants"
 import { drawableName, fitCardName } from "@/features/scout/helpers/card-name"
+import { creatorSpecFor } from "@/features/scout/helpers/creator-card"
 import { statShort, titleText } from "@/features/scout/helpers/player-text"
 import { VERIFIED_ON_CARD, VerifiedMark } from "@/features/scout/icons/VerifiedMark"
 import type { ListPlayer } from "@/features/scout/types/player.types"
@@ -31,7 +32,9 @@ type OgPlayerCardMediumProps = {
  * altı stat 3×2 ızgarada. Satori yalnızca flex düzen ve satır içi stil desteklediği için ayrı yazılır.
  */
 export function OgPlayerCardMedium({ player, avatar, locale }: OgPlayerCardMediumProps) {
-  const colors = RARITY_COLORS[player.rarity]
+  const creator = creatorSpecFor(player.login)
+  const colors = creator ? creator.theme : RARITY_COLORS[player.rarity]
+  const verifiedColor = creator ? VERIFIED_ON_CARD.icon : VERIFIED_ON_CARD[player.rarity]
   const name = fitCardName(drawableName(player.name, player.login), "medium")
 
   return (
@@ -111,9 +114,7 @@ export function OgPlayerCardMedium({ player, avatar, locale }: OgPlayerCardMediu
           >
             {name}
           </div>
-          {player.verified ? (
-            <VerifiedMark size={14} color={VERIFIED_ON_CARD[player.rarity]} />
-          ) : null}
+          {player.verified ? <VerifiedMark size={14} color={verifiedColor} /> : null}
         </div>
         <div
           style={{

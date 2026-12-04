@@ -72,6 +72,11 @@ export function SiteFooter() {
                     {m.nav_special_cards()}
                   </Link>
                 </li>
+                <li>
+                  <Link to="/{-$lang}/hall-of-fame" params={{ lang }} className={navLinkClass}>
+                    <span lang="en">{m.nav_hall_of_fame()}</span>
+                  </Link>
+                </li>
               </ul>
             </div>
             <div className="flex flex-col gap-3">

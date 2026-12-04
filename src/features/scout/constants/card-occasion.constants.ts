@@ -5,6 +5,10 @@ import { Cake, Flower2, Ghost, PartyPopper, ShieldHalf, Star, Terminal } from "l
 import { TEAM_NAMES } from "@/constants/team.constants"
 import type { Team } from "@/constants/team.constants"
 
+import { CREATOR_CARD_BY_ID } from "@/features/scout/constants/creator-cards.constants"
+import type { CreatorId } from "@/features/scout/constants/creator-cards.constants"
+import { creatorHonorWish } from "@/features/scout/helpers/creator-card"
+import { CREATOR_CHIP_ICONS } from "@/features/scout/icons/CreatorIcon"
 import { CrescentStarIcon } from "@/features/scout/icons/CrescentStarIcon"
 import type { CardOccasion } from "@/features/scout/types/card-preview.types"
 import * as m from "@/paraglide/messages.js"
@@ -20,6 +24,23 @@ const teamCard = (team: Team, wish: () => string) => ({
   wish,
   card: () => m.team_card({ team: TEAM_NAMES[team] })
 })
+
+const creatorCard = (id: CreatorId) => {
+  const spec = CREATOR_CARD_BY_ID[id]
+  return {
+    icon: CREATOR_CHIP_ICONS[id],
+    chip: () => spec.chip,
+    wish: () => creatorHonorWish(id),
+    card: () => m.hall_of_fame_card({ name: spec.name, work: spec.work })
+  }
+}
+
+type OccasionMeta = {
+  icon: ComponentType<SVGProps<SVGSVGElement>>
+  chip: () => string
+  wish: () => string
+  card: () => string
+}
 
 export const CARD_OCCASIONS = {
   birthday: {
@@ -93,13 +114,11 @@ export const CARD_OCCASIONS = {
   roma: teamCard("roma", m.team_wish_roma),
   lazio: teamCard("lazio", m.team_wish_lazio),
   marseille: teamCard("marseille", m.team_wish_marseille),
-  lyon: teamCard("lyon", m.team_wish_lyon)
-} as const satisfies Record<
-  CardOccasion,
-  {
-    icon: ComponentType<SVGProps<SVGSVGElement>>
-    chip: () => string
-    wish: () => string
-    card: () => string
-  }
->
+  lyon: teamCard("lyon", m.team_wish_lyon),
+  josevalim: creatorCard("josevalim"),
+  torvalds: creatorCard("torvalds"),
+  yyx990803: creatorCard("yyx990803"),
+  "rich-harris": creatorCard("rich-harris"),
+  gvanrossum: creatorCard("gvanrossum"),
+  robpike: creatorCard("robpike")
+} as const satisfies Record<CardOccasion, OccasionMeta>

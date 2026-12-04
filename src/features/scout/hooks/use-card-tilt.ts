@@ -22,7 +22,13 @@ export function useCardTilt<T extends HTMLElement>() {
 
   useEffect(() => {
     const node = ref.current
-    if (!node || !window.matchMedia(TILT_QUERY).matches) return
+    if (
+      !node ||
+      typeof window.matchMedia !== "function" ||
+      !window.matchMedia(TILT_QUERY).matches
+    ) {
+      return
+    }
 
     let frame = 0
     let point: { x: number; y: number } | null = null

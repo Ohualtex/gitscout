@@ -19,6 +19,7 @@ import { Route as BadgeChar123usernameChar125DotpngRouteImport } from './routes/
 import { Route as BadgeChar123usernameChar125DotsvgRouteImport } from './routes/badge/{$username}[.]svg'
 import { Route as Char123LangChar125IndexRouteImport } from './routes/{-$lang}/index'
 import { Route as Char123LangChar125AboutRouteImport } from './routes/{-$lang}/about'
+import { Route as Char123LangChar125HallOfFameRouteImport } from './routes/{-$lang}/hall-of-fame'
 import { Route as Char123LangChar125HistoryRouteImport } from './routes/{-$lang}/history'
 import { Route as Char123LangChar125LeaderboardRouteImport } from './routes/{-$lang}/leaderboard'
 import { Route as Char123LangChar125LoginRouteImport } from './routes/{-$lang}/login'
@@ -97,6 +98,12 @@ const Char123LangChar125AboutRoute = Char123LangChar125AboutRouteImport.update({
   path: '/about',
   getParentRoute: () => Char123LangChar125Route,
 } as any)
+const Char123LangChar125HallOfFameRoute =
+  Char123LangChar125HallOfFameRouteImport.update({
+    id: '/hall-of-fame',
+    path: '/hall-of-fame',
+    getParentRoute: () => Char123LangChar125Route,
+  } as any)
 const Char123LangChar125HistoryRoute =
   Char123LangChar125HistoryRouteImport.update({
     id: '/history',
@@ -255,6 +262,7 @@ export interface FileRoutesByFullPath {
   '/badge/{$username}.png': typeof BadgeChar123usernameChar125DotpngRoute
   '/badge/{$username}.svg': typeof BadgeChar123usernameChar125DotsvgRoute
   '/{-$lang}/about': typeof Char123LangChar125AboutRoute
+  '/{-$lang}/hall-of-fame': typeof Char123LangChar125HallOfFameRoute
   '/{-$lang}/history': typeof Char123LangChar125HistoryRoute
   '/{-$lang}/leaderboard': typeof Char123LangChar125LeaderboardRoute
   '/{-$lang}/login': typeof Char123LangChar125LoginRoute
@@ -291,6 +299,7 @@ export interface FileRoutesByTo {
   '/badge/{$username}.png': typeof BadgeChar123usernameChar125DotpngRoute
   '/badge/{$username}.svg': typeof BadgeChar123usernameChar125DotsvgRoute
   '/{-$lang}/about': typeof Char123LangChar125AboutRoute
+  '/{-$lang}/hall-of-fame': typeof Char123LangChar125HallOfFameRoute
   '/{-$lang}/history': typeof Char123LangChar125HistoryRoute
   '/{-$lang}/leaderboard': typeof Char123LangChar125LeaderboardRoute
   '/{-$lang}/login': typeof Char123LangChar125LoginRoute
@@ -329,6 +338,7 @@ export interface FileRoutesById {
   '/badge/{$username}.png': typeof BadgeChar123usernameChar125DotpngRoute
   '/badge/{$username}.svg': typeof BadgeChar123usernameChar125DotsvgRoute
   '/{-$lang}/about': typeof Char123LangChar125AboutRoute
+  '/{-$lang}/hall-of-fame': typeof Char123LangChar125HallOfFameRoute
   '/{-$lang}/history': typeof Char123LangChar125HistoryRoute
   '/{-$lang}/leaderboard': typeof Char123LangChar125LeaderboardRoute
   '/{-$lang}/login': typeof Char123LangChar125LoginRoute
@@ -368,6 +378,7 @@ export interface FileRouteTypes {
     | '/badge/{$username}.png'
     | '/badge/{$username}.svg'
     | '/{-$lang}/about'
+    | '/{-$lang}/hall-of-fame'
     | '/{-$lang}/history'
     | '/{-$lang}/leaderboard'
     | '/{-$lang}/login'
@@ -404,6 +415,7 @@ export interface FileRouteTypes {
     | '/badge/{$username}.png'
     | '/badge/{$username}.svg'
     | '/{-$lang}/about'
+    | '/{-$lang}/hall-of-fame'
     | '/{-$lang}/history'
     | '/{-$lang}/leaderboard'
     | '/{-$lang}/login'
@@ -441,6 +453,7 @@ export interface FileRouteTypes {
     | '/badge/{$username}.png'
     | '/badge/{$username}.svg'
     | '/{-$lang}/about'
+    | '/{-$lang}/hall-of-fame'
     | '/{-$lang}/history'
     | '/{-$lang}/leaderboard'
     | '/{-$lang}/login'
@@ -551,6 +564,13 @@ declare module '@tanstack/react-router' {
       path: '/about'
       fullPath: '/{-$lang}/about'
       preLoaderRoute: typeof Char123LangChar125AboutRouteImport
+      parentRoute: typeof Char123LangChar125Route
+    }
+    '/{-$lang}/hall-of-fame': {
+      id: '/{-$lang}/hall-of-fame'
+      path: '/hall-of-fame'
+      fullPath: '/{-$lang}/hall-of-fame'
+      preLoaderRoute: typeof Char123LangChar125HallOfFameRouteImport
       parentRoute: typeof Char123LangChar125Route
     }
     '/{-$lang}/history': {
@@ -747,6 +767,7 @@ const Char123LangChar125OgVsLeftRouteWithChildren =
 
 interface Char123LangChar125RouteChildren {
   Char123LangChar125AboutRoute: typeof Char123LangChar125AboutRoute
+  Char123LangChar125HallOfFameRoute: typeof Char123LangChar125HallOfFameRoute
   Char123LangChar125HistoryRoute: typeof Char123LangChar125HistoryRoute
   Char123LangChar125LeaderboardRoute: typeof Char123LangChar125LeaderboardRoute
   Char123LangChar125LoginRoute: typeof Char123LangChar125LoginRoute
@@ -775,6 +796,7 @@ interface Char123LangChar125RouteChildren {
 
 const Char123LangChar125RouteChildren: Char123LangChar125RouteChildren = {
   Char123LangChar125AboutRoute: Char123LangChar125AboutRoute,
+  Char123LangChar125HallOfFameRoute: Char123LangChar125HallOfFameRoute,
   Char123LangChar125HistoryRoute: Char123LangChar125HistoryRoute,
   Char123LangChar125LeaderboardRoute: Char123LangChar125LeaderboardRoute,
   Char123LangChar125LoginRoute: Char123LangChar125LoginRoute,

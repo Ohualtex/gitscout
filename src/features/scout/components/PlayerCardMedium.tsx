@@ -4,7 +4,9 @@ import { avatarSrc } from "@/helpers/avatar-src"
 
 import { STAT_ORDER } from "@/features/scout/constants/scoring.constants"
 import { fitCardName } from "@/features/scout/helpers/card-name"
+import { creatorCardFor, creatorCardVars } from "@/features/scout/helpers/creator-card"
 import { statShort, titleText } from "@/features/scout/helpers/player-text"
+import { CreatorIcon } from "@/features/scout/icons/CreatorIcon"
 import { VerifiedMark } from "@/features/scout/icons/VerifiedMark"
 import type { ListPlayer } from "@/features/scout/types/player.types"
 import * as m from "@/paraglide/messages.js"
@@ -19,9 +21,12 @@ type PlayerCardMediumProps = {
  * sığacak genişlikte (~165px) tasarlandı; README'deki orta boy rozet de aynı düzeni çizer.
  */
 export function PlayerCardMedium({ player, className }: PlayerCardMediumProps) {
+  const creator = creatorCardFor(player.login)
   return (
     <figure
       data-rarity={player.rarity}
+      data-creator={creator}
+      style={creator ? creatorCardVars(creator) : undefined}
       className={cn("scout-card flex w-full flex-col rounded-2xl p-1.5", className)}
     >
       <figcaption className="sr-only">
@@ -57,6 +62,9 @@ export function PlayerCardMedium({ player, className }: PlayerCardMediumProps) {
             >
               {player.position}
             </span>
+            {creator ? (
+              <CreatorIcon creator={creator} size={11} className="mt-1 opacity-90" />
+            ) : null}
           </div>
         </div>
 
