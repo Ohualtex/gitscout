@@ -4,7 +4,17 @@ import { cachedPlayers } from "@/features/scout/api/list-cache"
 import { getTopPageSlugs } from "@/features/scout/api/players.functions"
 import { locales } from "@/paraglide/runtime.js"
 
-const PATHS = ["/", "/recap", "/leaderboard", "/top", "/vs", "/special-cards", "/about", "/thanks"]
+const PATHS = [
+  "/",
+  "/recap",
+  "/leaderboard",
+  "/risers",
+  "/top",
+  "/vs",
+  "/special-cards",
+  "/about",
+  "/thanks"
+]
 
 type Entry = { path: string; lastmod: string; priority: string }
 

@@ -13,6 +13,7 @@ import { HeroDotField } from "@/features/scout/components/HeroDotField"
 import { HeroProof } from "@/features/scout/components/HeroProof"
 import { HomeDuel } from "@/features/scout/components/HomeDuel"
 import { HomeLeague } from "@/features/scout/components/HomeLeague"
+import { HomeRisers } from "@/features/scout/components/HomeRisers"
 import { HomeSpecialCards } from "@/features/scout/components/HomeSpecialCards"
 import { HomeSupport } from "@/features/scout/components/HomeSupport"
 import { HomeTopCountries } from "@/features/scout/components/HomeTopCountries"
@@ -117,6 +118,9 @@ export function ScoutHome() {
 
       {/* The sections below the leaderboard get more air than the hero area above. */}
       <div className="flex flex-col gap-16 pt-4 sm:gap-20 sm:pt-8">
+        {/* The week's movers read as a follow-up to the top 10, before the panels. */}
+        <HomeRisers risers={data.risers} />
+
         {/* Right after the top 10, the two ways to measure yourself against others, side by side. */}
         <div className="grid gap-x-6 gap-y-12 lg:grid-cols-2">
           <HomeDuel
