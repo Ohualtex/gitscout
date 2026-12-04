@@ -1,0 +1,90 @@
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterProvider
+} from "@tanstack/react-router"
+import { screen, waitFor } from "@testing-library/react"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+
+import { getPlayersByLogin } from "@/features/scout/api/player-list.functions"
+import { HallOfFamePage } from "@/features/scout/components/HallOfFamePage"
+import { CREATOR_CARDS } from "@/features/scout/constants/creator-cards.constants"
+import type { ListPlayer } from "@/features/scout/types/player.types"
+import { renderWithProviders } from "@/test/render"
+
+vi.mock("@/features/scout/api/player-list.functions", () => ({
+  getPlayersByLogin: vi.fn()
+}))
+
+const stat = (key: string, value: number) => ({ key, value })
+
+function liveCreatorPlayer(login: string, name: string, ovr: number): ListPlayer {
+  return {
+    login,
+    name,
+    avatarUrl: "https://avatars.githubusercontent.com/u/1024025?v=4",
+    club: null,
+    position: "Systems",
+    ovr,
+    ovrExact: ovr,
+    rarity: "icon",
+    title: { stat: "exp", rarity: "icon", variant: 1 },
+    stats: {
+      act: stat("act", 99),
+      imp: stat("imp", 99),
+      com: stat("com", 90),
+      rep: stat("rep", 99),
+      con: stat("con", 98),
+      exp: stat("exp", 99)
+    },
+    year: { commits: 500, prs: 10, reviews: 5, issues: 2, activeDays: 200, longestStreak: 30 },
+    career: { followers: 200_000, stars: 190_000, contributions: 30_000 },
+    badges: [],
+    fetchedAt: "2026-12-01T00:00:00Z"
+  } as unknown as ListPlayer
+}
+
+function renderHallOfFame() {
+  const rootRoute = createRootRoute({ component: () => <HallOfFamePage /> })
+  const router = createRouter({
+    routeTree: rootRoute,
+    history: createMemoryHistory({ initialEntries: ["/hall-of-fame"] })
+  })
+  return renderWithProviders(<RouterProvider router={router} />)
+}
+
+describe("HallOfFamePage", () => {
+  beforeEach(() => {
+    vi.mocked(getPlayersByLogin).mockResolvedValue([])
+  })
+
+  it("renders every first-batch creator card with its own theme and profile link", async () => {
+    const { container } = renderHallOfFame()
+
+    expect(await screen.findByRole("heading", { name: "Hall of Fame" })).toBeInTheDocument()
+
+    for (const creator of CREATOR_CARDS) {
+      expect(screen.getByRole("heading", { name: creator.name })).toBeInTheDocument()
+      expect(container.querySelector(`figure[data-creator="${creator.id}"]`)).toBeInTheDocument()
+      const links = screen.getAllByRole("link", { name: /open card/i })
+      expect(links.some((link) => link.getAttribute("href") === `/u/${creator.login}`)).toBe(true)
+    }
+  }, 15_000)
+
+  it("uses live database scores when returned for a creator while keeping creator design", async () => {
+    vi.mocked(getPlayersByLogin).mockResolvedValue([
+      liveCreatorPlayer("torvalds", "Linus Torvalds", 91)
+    ])
+
+    const { container } = renderHallOfFame()
+
+    await screen.findByRole("heading", { name: "Linus Torvalds" })
+    await waitFor(() => {
+      const figure = container.querySelector('figure[data-creator="torvalds"]')
+      expect(figure).toBeInTheDocument()
+      expect(figure).toHaveTextContent("91")
+      expect(figure).toHaveTextContent("Linux & Git")
+    })
+  }, 15_000)
+})

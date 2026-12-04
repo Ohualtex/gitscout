@@ -2,7 +2,9 @@ import { BADGE_CARD_SIZES, BADGE_SIGNATURE } from "@/features/scout/constants/ba
 import { RARITY_COLORS } from "@/features/scout/constants/og-rarity.constants"
 import { STAT_ORDER } from "@/features/scout/constants/scoring.constants"
 import { drawableName, fitCardName } from "@/features/scout/helpers/card-name"
+import { creatorHonorWish, creatorSpecFor } from "@/features/scout/helpers/creator-card"
 import { rarityLabel, statShort, titleText } from "@/features/scout/helpers/player-text"
+import { CreatorIcon } from "@/features/scout/icons/CreatorIcon"
 import { VERIFIED_ON_CARD, VerifiedMark } from "@/features/scout/icons/VerifiedMark"
 import type { ListPlayer } from "@/features/scout/types/player.types"
 import type { Locale } from "@/paraglide/runtime.js"
@@ -27,7 +29,9 @@ type OgPlayerCardProps = {
 const FRAME = 8
 
 export function OgPlayerCard({ player, avatar, signature, locale }: OgPlayerCardProps) {
-  const colors = RARITY_COLORS[player.rarity]
+  const creator = creatorSpecFor(player.login)
+  const colors = creator ? creator.theme : RARITY_COLORS[player.rarity]
+  const verifiedColor = creator ? VERIFIED_ON_CARD.icon : VERIFIED_ON_CARD[player.rarity]
   const name = fitCardName(drawableName(player.name, player.login), "full")
 
   return (
@@ -45,16 +49,30 @@ export function OgPlayerCard({ player, avatar, signature, locale }: OgPlayerCard
     >
       <div
         style={{
+          position: "relative",
           display: "flex",
           flexDirection: "column",
           flex: 1,
-          overflow: "visible",
+          overflow: "hidden",
           borderRadius: 19,
           padding: "20px 20px 16px",
           color: colors.ink,
           backgroundImage: `linear-gradient(135deg, ${colors.face[0]}, ${colors.face[1]})`
         }}
       >
+        {creator ? (
+          <div
+            style={{
+              position: "absolute",
+              top: 52,
+              right: -8,
+              display: "flex",
+              opacity: 0.24
+            }}
+          >
+            <CreatorIcon creator={creator.id} variant="watermark" size={112} />
+          </div>
+        ) : null}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
           <div style={{ display: "flex", flexDirection: "column" }}>
             <div
@@ -75,17 +93,20 @@ export function OgPlayerCard({ player, avatar, signature, locale }: OgPlayerCard
           <div
             style={{
               display: "flex",
+              alignItems: "center",
+              gap: 5,
               fontSize: 11,
               fontWeight: 700,
               letterSpacing: 1,
               padding: "4px 10px",
               borderRadius: 99,
               // Same tinted pill as the site's chip: a light wash of the ink with a thin ring.
-              backgroundColor: `${colors.ink}29`,
-              border: `1px solid ${colors.ink}59`
+              backgroundColor: creator ? `${creator.theme.line}2e` : `${colors.ink}29`,
+              border: creator ? `1px solid ${creator.theme.line}66` : `1px solid ${colors.ink}59`
             }}
           >
-            {rarityLabel(player.rarity, locale).toUpperCase()}
+            {creator ? <CreatorIcon creator={creator.id} size={11} /> : null}
+            {(creator ? creator.chip : rarityLabel(player.rarity, locale)).toUpperCase()}
           </div>
         </div>
 
@@ -139,9 +160,7 @@ export function OgPlayerCard({ player, avatar, signature, locale }: OgPlayerCard
           }}
         >
           <div style={{ display: "flex", maxWidth: 240 }}>{name}</div>
-          {player.verified ? (
-            <VerifiedMark size={18} color={VERIFIED_ON_CARD[player.rarity]} />
-          ) : null}
+          {player.verified ? <VerifiedMark size={18} color={verifiedColor} /> : null}
         </div>
         <div
           style={{
@@ -154,6 +173,20 @@ export function OgPlayerCard({ player, avatar, signature, locale }: OgPlayerCard
         >
           @{player.login}
         </div>
+        {creator ? (
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "center",
+              marginTop: 3,
+              fontSize: 11,
+              fontWeight: 700,
+              color: colors.accent
+            }}
+          >
+            {creatorHonorWish(creator.id, locale)}
+          </div>
+        ) : null}
 
         <div
           style={{

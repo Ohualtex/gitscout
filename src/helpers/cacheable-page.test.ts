@@ -13,6 +13,8 @@ describe("isCacheablePage", () => {
     "/vs",
     "/vs/a/b",
     "/special-cards",
+    "/hall-of-fame",
+    "/tr/hall-of-fame",
     "/about",
     "/u/torvalds/recap",
     "/tr/u/torvalds/recap",

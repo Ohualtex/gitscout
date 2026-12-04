@@ -1066,5 +1066,17 @@
   "nav_new": "Yeni",
   "card_recap_title": "{year} özeti hazır",
   "card_recap_lead": "Katkılar, seriler, diller ve sıralama; kısa bir hikâyede.",
-  "card_recap_watch": "İzle"
+  "card_recap_watch": "İzle",
+  "nav_hall_of_fame": "Hall of Fame",
+  "meta_hall_of_fame": "Hall of Fame · Gitscout",
+  "meta_hall_of_fame_description": "Öne çıkan geliştiricilere, proje kurucularına ve katkı verenlere adanmış imzalı Gitscout kartları.",
+  "hall_of_fame_title": "Hall of Fame",
+  "hall_of_fame_lead": "Öne çıkan geliştiricilere, proje kurucularına ve katkı verenlere adanmış özel kartlar.",
+  "hall_of_fame_sublead": "Her kart kendine özgü tasarımını taşırken gerçek Gitscout puanları aynı kalır.",
+  "hall_of_fame_creator_of": "{work} yaratıcısı",
+  "hall_of_fame_cocreator_of": "{work} ortak yaratıcısı",
+  "hall_of_fame_card": "{name} — {work}",
+  "hall_of_fame_open_card": "Kartı aç",
+  "special_cards_hall_of_fame_title": "Hall of Fame",
+  "special_cards_hall_of_fame_lead": "Öne çıkan isimlere ve katkı verenlere özel tasarlanmış imzalı kartlar."
 }

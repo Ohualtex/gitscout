@@ -8,8 +8,14 @@ import { getLangParam } from "@/helpers/localized-url"
 import { FlagImage } from "@/features/scout/components/FlagImage"
 import { COUNTRY_FLAG_URLS, FLAG_CLASS } from "@/features/scout/constants/country-flag.constants"
 import { fitCardName } from "@/features/scout/helpers/card-name"
+import {
+  creatorCardFor,
+  creatorCardVars,
+  creatorHonorWish
+} from "@/features/scout/helpers/creator-card"
 import { isGithubStar } from "@/features/scout/helpers/github-star"
 import { countryName, playerCountry } from "@/features/scout/helpers/player-country"
+import { CreatorIcon } from "@/features/scout/icons/CreatorIcon"
 import type { ListPlayer } from "@/features/scout/types/player.types"
 import * as m from "@/paraglide/messages.js"
 
@@ -22,12 +28,15 @@ type MiniPlayerCardProps = {
 /** A small card linking to a profile, used by the card strips. */
 export function MiniPlayerCard({ player, showFlag = true }: MiniPlayerCardProps) {
   const country = showFlag ? playerCountry(player) : undefined
+  const creator = creatorCardFor(player.login)
   return (
     <Link
       to="/{-$lang}/u/$username"
       params={{ lang: getLangParam(), username: player.login }}
       aria-label={m.duel_open_card({ name: player.name })}
       data-rarity={player.rarity}
+      data-creator={creator}
+      style={creator ? creatorCardVars(creator) : undefined}
       className="scout-card card-lift flex rounded-xl p-1 outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
     >
       <span className="scout-card-inner relative flex w-full flex-col items-center gap-1.5 rounded-lg px-2 py-3">
@@ -40,7 +49,16 @@ export function MiniPlayerCard({ player, showFlag = true }: MiniPlayerCardProps)
             className={cn(FLAG_CLASS, "absolute top-2 left-2 h-3")}
           />
         ) : null}
-        {isGithubStar(player.login) ? (
+        {creator ? (
+          <span
+            role="img"
+            aria-label={creatorHonorWish(creator)}
+            title={creatorHonorWish(creator)}
+            className="absolute top-1.5 right-1.5 flex size-4 items-center justify-center rounded-full bg-black/75 ring-1 ring-white/30"
+          >
+            <CreatorIcon creator={creator} size={10} />
+          </span>
+        ) : isGithubStar(player.login) ? (
           <span
             role="img"
             aria-label={m.github_star()}

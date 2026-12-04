@@ -9,6 +9,8 @@ describe("pagePathSchema", () => {
       "/tr",
       "/leaderboard",
       "/special-cards",
+      "/hall-of-fame",
+      "/tr/hall-of-fame",
       "/recap",
       "/history",
       "/tr/risers",

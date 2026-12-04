@@ -1,6 +1,9 @@
-import { Search } from "lucide-react"
+import { Link } from "@tanstack/react-router"
+import { Crown, Search } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
+import { getLangParam } from "@/helpers/localized-url"
+
+import { Button, buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { CountryFilterMenu } from "@/features/scout/components/CountryFilterMenu"
 import { DailyBest } from "@/features/scout/components/DailyBest"
@@ -45,11 +48,21 @@ export function LeaderboardPage() {
       tabIndex={-1}
       className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-4 pt-6 pb-20 outline-none sm:px-6"
     >
-      <PageHeader title={m.leaderboard_title()}>
-        {facets.total > 0 ? (
-          <LeaderboardLead total={facets.total} rarityCounts={facets.rarityCounts} />
-        ) : null}
-      </PageHeader>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <PageHeader title={m.leaderboard_title()}>
+          {facets.total > 0 ? (
+            <LeaderboardLead total={facets.total} rarityCounts={facets.rarityCounts} />
+          ) : null}
+        </PageHeader>
+        <Link
+          to="/{-$lang}/hall-of-fame"
+          params={{ lang: getLangParam() }}
+          className={buttonVariants({ variant: "outline", size: "sm" })}
+        >
+          <Crown aria-hidden />
+          <span lang="en">{m.nav_hall_of_fame()}</span>
+        </Link>
+      </div>
 
       <DailyBest slots={dailyBest} />
 

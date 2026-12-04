@@ -131,6 +131,22 @@ export function SpecialCardsPage() {
 
       {/* Takım kartları bir güne bağlı değil; kutlama kartlarından ayrı, en altta. */}
       {sample ? <TeamCardShowcase sample={sample} settingsLink={settingsLink} /> : null}
+
+      <section className="flex flex-wrap items-center justify-between gap-4 border-t border-border/60 pt-8">
+        <div className="flex flex-col gap-1">
+          <h2 lang="en" className="text-lg font-semibold">
+            {m.special_cards_hall_of_fame_title()}
+          </h2>
+          <p className="text-sm text-muted-foreground">{m.special_cards_hall_of_fame_lead()}</p>
+        </div>
+        <Link
+          to="/{-$lang}/hall-of-fame"
+          params={{ lang }}
+          className="rounded-sm text-sm font-medium text-foreground underline underline-offset-4 outline-none hover:no-underline focus-visible:ring-[3px] focus-visible:ring-ring"
+        >
+          <span lang="en">{m.nav_hall_of_fame()}</span> →
+        </Link>
+      </section>
     </main>
   )
 }

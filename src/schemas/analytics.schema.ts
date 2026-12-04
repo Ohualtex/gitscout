@@ -10,6 +10,7 @@ const FIXED_PAGES = [
   "leaderboard",
   "about",
   "special-cards",
+  "hall-of-fame",
   "recap",
   "history",
   "risers",
