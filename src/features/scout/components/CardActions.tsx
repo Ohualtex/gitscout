@@ -23,6 +23,7 @@ import { X } from "@/components/ui/svgs/x"
 import { XDark } from "@/components/ui/svgs/xDark"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { linkedInShareUrl } from "@/features/scout/helpers/linkedin-share-url"
+import { prefersReducedMotion } from "@/features/scout/helpers/prefers-reduced-motion"
 import { shareText } from "@/features/scout/helpers/share-text"
 import { whatsappShareUrl } from "@/features/scout/helpers/share-urls"
 import type { PlayerDetail } from "@/features/scout/types/player.types"
@@ -99,7 +100,9 @@ export function CardActions({
   }
 
   const showReadmeBadge = () => {
-    document.getElementById(readmeBadgeId)?.scrollIntoView({ behavior: "smooth", block: "start" })
+    document
+      .getElementById(readmeBadgeId)
+      ?.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" })
   }
 
   return (
