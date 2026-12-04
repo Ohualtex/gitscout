@@ -31,6 +31,7 @@ import { SimilarPlayers } from "@/features/scout/components/SimilarPlayers"
 import { SocialLinks } from "@/features/scout/components/SocialLinks"
 import { StatRadar } from "@/features/scout/components/StatRadar"
 import { TopRepos } from "@/features/scout/components/TopRepos"
+import { WeeklyRiseBadge } from "@/features/scout/components/WeeklyRiseBadge"
 import { YearSummary } from "@/features/scout/components/YearSummary"
 import type { CountryCode } from "@/features/scout/constants/player-country.constants"
 import { BIRTHDAY_OVR } from "@/features/scout/helpers/birthday"
@@ -118,21 +119,43 @@ export function PlayerDetail({ username }: PlayerDetailProps) {
       tabIndex={-1}
       className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 overflow-x-clip px-4 pt-2 pb-20 outline-none sm:px-6"
     >
-      <Link
-        to="/{-$lang}/leaderboard"
-        params={{ lang: getLangParam() }}
-        className={buttonVariants({
-          variant: "ghost",
-          size: "sm",
-          className: "-ms-2 w-fit ps-2"
-        })}
-      >
-        <ArrowLeft aria-hidden />
-        {m.back_to_leaderboard()}
-      </Link>
+      {/* Identity links sit beside the back link, so the column under the card stays short. */}
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <Link
+          to="/{-$lang}/leaderboard"
+          params={{ lang: getLangParam() }}
+          className={buttonVariants({
+            variant: "ghost",
+            size: "sm",
+            className: "-ms-2 w-fit ps-2"
+          })}
+        >
+          <ArrowLeft aria-hidden />
+          {m.back_to_leaderboard()}
+        </Link>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <SocialLinks login={player.login} links={player.socialLinks} owner={player.name} />
+          <span aria-hidden className="h-4 w-px bg-border" />
+          {/* Without a country, one divider is enough between the links and the date. */}
+          {playerCountry(player) ? (
+            <>
+              <CountryLink player={player} />
+              <span aria-hidden className="h-4 w-px bg-border" />
+            </>
+          ) : null}
+          <span className="text-xs text-muted-foreground">
+            {m.last_updated({
+              date: new Intl.DateTimeFormat(getLocale(), { dateStyle: "medium" }).format(
+                new Date(player.fetchedAt)
+              )
+            })}
+          </span>
+        </div>
+      </div>
 
       <div className="grid gap-6 md:grid-cols-[20rem_1fr] md:items-start">
-        <aside className="flex flex-col items-center gap-4 md:sticky md:top-6">
+        {/* Sticky only where the whole column fits the screen; on shorter ones it scrolls with the page. */}
+        <aside className="flex flex-col items-center gap-4 md:top-6 md:[@media(min-height:62rem)]:sticky">
           {birthday ? <BirthdayConfetti /> : null}
           <div
             data-rarity={shownCard.rarity}
@@ -160,6 +183,7 @@ export function PlayerDetail({ username }: PlayerDetailProps) {
             </div>
           </div>
           <PlayerRank ranking={player.ranking} position={player.position} />
+          {player.weeklyRise ? <WeeklyRiseBadge rise={player.weeklyRise} /> : null}
           {/* Uses the real score: a birthday card shows 100, and during the reveal it would give it away. */}
           {showScoreNotes ? <NextRarityProgress ovr={player.ovr} /> : null}
           {isGithubStar(player.login) ? <GithubStarBadge login={player.login} /> : null}
@@ -174,17 +198,6 @@ export function PlayerDetail({ username }: PlayerDetailProps) {
           {revealDone ? <OwnerNudge player={player} /> : null}
           <PrivateContributionsTip login={player.login} />
           <SeasonLinks login={player.login} seasons={player.seasons} />
-          <div className="flex flex-col items-center gap-1">
-            <SocialLinks login={player.login} links={player.socialLinks} />
-            <CountryLink player={player} />
-            <span className="text-xs text-muted-foreground">
-              {m.last_updated({
-                date: new Intl.DateTimeFormat(getLocale(), { dateStyle: "medium" }).format(
-                  new Date(player.fetchedAt)
-                )
-              })}
-            </span>
-          </div>
         </aside>
 
         <div className="flex min-w-0 flex-col gap-6">

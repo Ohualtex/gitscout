@@ -28,3 +28,12 @@ it("lists GitHub first, then the links the player has", () => {
     "https://www.linkedin.com/in/ada/"
   ])
 })
+
+it("folds the links into one menu headed by the player's name on the profile", () => {
+  renderWithProviders(
+    <SocialLinks login="ada" owner="Ada Lovelace" links={{ x: "https://x.com/ada" }} />
+  )
+
+  expect(screen.queryAllByRole("link")).toHaveLength(0)
+  expect(screen.getByRole("button", { name: /Ada Lovelace/ })).toBeInTheDocument()
+})
