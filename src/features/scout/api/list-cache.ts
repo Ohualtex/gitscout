@@ -14,9 +14,10 @@ import {
 } from "@/features/scout/api/player-store"
 import { createSharedSnapshot } from "@/features/scout/api/shared-snapshot"
 import type { Snapshot } from "@/features/scout/api/shared-snapshot"
+import { SCORE_VERSION } from "@/features/scout/constants/scoring.constants"
 import { listPlayerSchema } from "@/features/scout/schemas/player.schema"
 import type { ListPlayer } from "@/features/scout/types/player.types"
-import { serverEnv } from "@/env.server"
+import { usesSampleData } from "@/env.server"
 
 /** Şeridin 8 kartı, listede karşılığı bulunmayan (silinmiş, henüz listeye girmemiş) kayıtlar düşse de dolsun diye fazladan çekilir. */
 const LATEST_LIMIT = 12
@@ -58,14 +59,27 @@ const trendsSchema = z.record(z.string(), z.array(z.number()))
 
 const rankBaselineSchema = z.record(z.string(), z.number())
 
-/** The shape can change with any deployment, so each deployment keeps its own copy. */
-const sharedKey = (name: string) => `${name}:${serverEnv.VERCEL_DEPLOYMENT_ID ?? "local"}`
+/**
+ * Shared copies outlive deployments, so a new deployment starts from the previous one's list instead of reading
+ * it all again. Raise when what is stored changes without `SCORE_VERSION`: a field's shape, the list query's
+ * projection, or a constant that decides the content (`TREND_WEEKS`, the views limits, `LANGUAGE_MIN_SHARE`,
+ * the Gitscout badges). Older deployments still running write the same key, so they must agree on it.
+ */
+const FORMAT = 1
+const sharedKey = (name: string) => `${name}:${SCORE_VERSION}.${FORMAT}`
 
+/**
+ * Without a database the list is made-up players, and the shared copy outlives deployments under the same key a
+ * real one uses, so samples stay in this server's memory only.
+ */
 function sharedStore<T>(name: string, data: z.ZodType<T>) {
   const schema = z.object({ at: z.number(), fullAt: z.number(), data })
   return {
-    read: () => readShared(sharedKey(name), schema),
-    write: (snapshot: Snapshot<T>) => writeShared(sharedKey(name), snapshot, SHARED_TTL_SECONDS)
+    read: () => (usesSampleData ? Promise.resolve(null) : readShared(sharedKey(name), schema)),
+    write: (snapshot: Snapshot<T>) =>
+      usesSampleData
+        ? Promise.resolve()
+        : writeShared(sharedKey(name), snapshot, SHARED_TTL_SECONDS)
   }
 }
 
