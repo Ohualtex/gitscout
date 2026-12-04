@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { useViewer } from "@/hooks/use-viewer"
 
 import {
+  addPlayerStream,
   getDuelPresets,
   getPlayer,
   getPlayersByLogin,
@@ -22,7 +23,11 @@ import {
 import { playersByLoginQueryOptions } from "@/features/scout/api/players.queries"
 import { DuelPicker } from "@/features/scout/components/DuelPicker"
 import { duelSearchSchema } from "@/features/scout/schemas/duel-search.schema"
-import type { ListPlayer, PlayerDetail } from "@/features/scout/types/player.types"
+import type { ListPlayer, PlayerDetail, ScoredPlayer } from "@/features/scout/types/player.types"
+
+vi.mock("@/lib/analytics", () => ({
+  trackEvent: vi.fn()
+}))
 
 vi.mock("@/hooks/use-viewer", () => ({
   useViewer: vi.fn()
@@ -30,6 +35,7 @@ vi.mock("@/hooks/use-viewer", () => ({
 
 vi.mock("@/features/scout/api/players.functions", () => ({
   addPlayer: vi.fn(),
+  addPlayerStream: vi.fn(),
   getDuelPresets: vi.fn(),
   getPlayer: vi.fn(),
   getPlayersByLogin: vi.fn(),
@@ -201,5 +207,40 @@ describe("DuelPicker", () => {
       },
       { timeout: 5000 }
     )
+  })
+
+  it("closes the left combobox popup when creating an unlisted developer on /vs so Developer 2 stays reachable", async () => {
+    const user = userEvent.setup()
+    const grace = makePlayer("gracehopper", "Grace Hopper") as unknown as ScoredPlayer
+    vi.mocked(addPlayerStream).mockImplementation(async function* () {
+      yield { type: "done", player: grace }
+    } as unknown as typeof addPlayerStream)
+
+    await renderDuelPicker("/vs")
+
+    const leftInput = screen.getByRole("combobox", { name: "Developer 1" })
+    await user.click(leftInput)
+    await user.type(leftInput, "gracehopper")
+
+    await waitFor(() =>
+      expect(searchPlayers).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ q: "gracehopper" })
+        })
+      )
+    )
+
+    const createButton = await screen.findByRole("button", {
+      name: "Get a card for @gracehopper and duel"
+    })
+    await user.click(createButton)
+
+    expect(addPlayerStream).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(leftInput).toHaveValue("Grace Hopper"))
+    expect(leftInput).toHaveAttribute("aria-expanded", "false")
+
+    // Without closing on create, the open listbox keeps the rest of the /vs picker inert/hidden.
+    const rightInput = screen.getByRole("combobox", { name: "Developer 2" })
+    expect(rightInput).toBeInTheDocument()
   })
 })

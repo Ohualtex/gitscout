@@ -1,9 +1,15 @@
 import { describe, expect, it } from "vitest"
 
-import { computeDuel } from "@/features/scout/helpers/duel"
+import { computeDuel, pickShowcaseDuel } from "@/features/scout/helpers/duel"
+import { toListPlayer } from "@/features/scout/helpers/list-player"
 import type { ScoredPlayer, StatKey } from "@/features/scout/types/player.types"
 
-const player = (ovr: number, values: Record<StatKey, number>, ovrExact = ovr): ScoredPlayer => {
+const player = (
+  ovr: number,
+  values: Record<StatKey, number>,
+  ovrExact = ovr,
+  login = "x"
+): ScoredPlayer => {
   const stat = (key: StatKey) => ({
     key,
     value: values[key],
@@ -12,8 +18,8 @@ const player = (ovr: number, values: Record<StatKey, number>, ovrExact = ovr): S
     parts: []
   })
   return {
-    login: "x",
-    name: "x",
+    login,
+    name: login,
     avatarUrl: "",
     club: "",
     position: "Frontend",
@@ -66,5 +72,35 @@ describe("computeDuel", () => {
     expect(duel.score).toEqual({ left: 3, right: 3 })
     expect(duel.winner).toBe("right")
     expect(duel.decidedBy).toBe("ovr")
+  })
+})
+
+describe("pickShowcaseDuel", () => {
+  it("returns null when fewer than two players are provided", () => {
+    const single = toListPlayer(
+      player(90, { act: 90, imp: 90, com: 90, rep: 90, con: 90, exp: 90 })
+    )
+    expect(pickShowcaseDuel([])).toBeNull()
+    expect(pickShowcaseDuel([single])).toBeNull()
+  })
+
+  it("picks the adjacent pair with the most balanced round split and breaks ties by higher rank", () => {
+    const dominant = toListPlayer(
+      player(96, { act: 99, imp: 99, com: 99, rep: 99, con: 99, exp: 99 }, 96, "first")
+    )
+    const balancedA = toListPlayer(
+      player(92, { act: 95, imp: 85, com: 95, rep: 85, con: 95, exp: 85 }, 92, "second")
+    )
+    const balancedB = toListPlayer(
+      player(90, { act: 88, imp: 94, com: 88, rep: 94, con: 88, exp: 94 }, 90, "third")
+    )
+    const fourth = toListPlayer(
+      player(88, { act: 91, imp: 82, com: 91, rep: 82, con: 91, exp: 82 }, 88, "fourth")
+    )
+
+    const picked = pickShowcaseDuel([dominant, balancedA, balancedB, fourth])
+    expect(picked?.left.login).toBe("second")
+    expect(picked?.right.login).toBe("third")
+    expect(picked?.duel.score).toEqual({ left: 3, right: 3 })
   })
 })

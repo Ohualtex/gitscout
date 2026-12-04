@@ -76,4 +76,47 @@ describe("PlayerCombobox", () => {
     expect(onChange).toHaveBeenCalledTimes(1)
     expect(onChange.mock.calls[0]?.[0]).toEqual(OCTOCAT)
   })
+
+  it("closes the popup when creating an unlisted player so surrounding controls are not blocked", async () => {
+    vi.mocked(searchPlayers).mockResolvedValue([])
+    const onCreate = vi.fn()
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const user = userEvent.setup()
+
+    render(
+      <QueryClientProvider client={client}>
+        <div>
+          <PlayerCombobox
+            id="search"
+            value={null}
+            onChange={vi.fn()}
+            onCreate={onCreate}
+            placeholder="Search"
+          />
+          <button type="button">Next action</button>
+        </div>
+      </QueryClientProvider>
+    )
+
+    const input = screen.getByRole("combobox")
+    await user.click(input)
+    await user.type(input, "gracehopper")
+
+    await waitFor(() =>
+      expect(searchPlayers).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ q: "gracehopper" })
+        })
+      )
+    )
+
+    const createButton = await screen.findByRole("button", {
+      name: "Get a card for @gracehopper and duel"
+    })
+    await user.click(createButton)
+
+    expect(onCreate).toHaveBeenCalledWith("gracehopper")
+    expect(input).toHaveAttribute("aria-expanded", "false")
+    expect(screen.getByRole("button", { name: "Next action" })).toBeInTheDocument()
+  })
 })

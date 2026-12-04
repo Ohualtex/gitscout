@@ -54,6 +54,7 @@ export function PlayerCombobox({
   showTrigger = true,
   noMatch
 }: PlayerComboboxProps) {
+  const [open, setOpen] = useState(false)
   const [query, setQuery] = useState("")
   // Liste yalnızca yazı alanına değil, ok ve temizle butonlarıyla bütün kutuya hizalanır;
   // yoksa `end` hizasında kutunun sağ kenarından butonlar kadar içeride kalır.
@@ -81,7 +82,10 @@ export function PlayerCombobox({
     <button
       type="button"
       disabled={isCreating}
-      onClick={() => onCreate(typed.data)}
+      onClick={() => {
+        setOpen(false)
+        onCreate(typed.data)
+      }}
       className="w-full rounded-sm px-2 py-1.5 text-left text-sm text-foreground outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-60"
     >
       {isCreating ? m.add_preparing() : m.duel_add_new({ username: typed.data })}
@@ -119,6 +123,8 @@ export function PlayerCombobox({
   return (
     <Combobox
       items={players}
+      open={open}
+      onOpenChange={setOpen}
       onInputValueChange={(next) => {
         // Typing on cancels a waiting Enter: it was for the text before.
         pendingEnter.current = false
