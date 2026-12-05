@@ -97,3 +97,14 @@ export const GITHUB_STARS: ReadonlySet<string> = new Set([
   "yuma-722",
   "yutaka-art"
 ])
+
+/** GitHub's own directory of the program's members. */
+export const GITHUB_STARS_PROGRAM_URL = "https://stars.github.com/profiles/"
+
+const LOGIN_BATCH_SIZE = 10
+
+/** GitHub Stars logins split into batches the players-by-login server function accepts. */
+export const GITHUB_STAR_LOGIN_BATCHES: readonly (readonly string[])[] = Array.from(
+  { length: Math.ceil(GITHUB_STARS.size / LOGIN_BATCH_SIZE) },
+  (_, index) => [...GITHUB_STARS].slice(index * LOGIN_BATCH_SIZE, (index + 1) * LOGIN_BATCH_SIZE)
+)

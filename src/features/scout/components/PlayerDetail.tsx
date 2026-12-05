@@ -97,8 +97,11 @@ export function PlayerDetail({ username }: PlayerDetailProps) {
   const setup = useProfileSetupOffer(username)
   // The team picked in the setup shows on the card at once, before the save lands.
   const [setupFace, setSetupFace] = useState<CardOccasion | null>(null)
+  // A Hall of Fame card is made for that one person, so it outranks the GitHub Star card that all
+  // members share. Stars who saved no face get the Star card instead of the plain rarity card.
   const creatorCard = creatorCardFor(player.login)
-  const shownOccasion = creatorCard ?? specialDay ?? setupFace ?? cardFace ?? undefined
+  const starCard = isGithubStar(player.login) ? "github-star" : undefined
+  const shownOccasion = creatorCard ?? specialDay ?? setupFace ?? cardFace ?? starCard
   const birthday = shownOccasion === "birthday"
   const cardPlayer = birthday
     ? { ...player, ovr: BIRTHDAY_OVR, ovrExact: BIRTHDAY_OVR, rarity: "icon" as const }
@@ -195,8 +198,12 @@ export function PlayerDetail({ username }: PlayerDetailProps) {
           {player.weeklyRise ? <WeeklyRiseBadge rise={player.weeklyRise} /> : null}
           {/* Uses the real score: a birthday card shows 100, and during the reveal it would give it away. */}
           {showScoreNotes ? <NextRarityProgress ovr={player.ovr} /> : null}
-          {isGithubStar(player.login) ? <GithubStarBadge login={player.login} /> : null}
-          {creatorCard ? <HallOfFameBadge /> : null}
+          {isGithubStar(player.login) || creatorCard ? (
+            <div className="flex flex-wrap justify-center gap-2">
+              {isGithubStar(player.login) ? <GithubStarBadge /> : null}
+              {creatorCard ? <HallOfFameBadge /> : null}
+            </div>
+          ) : null}
           <CardActions
             player={player}
             onDownload={download}
